@@ -1,0 +1,32 @@
+# PayChime: review fixes and additions
+
+## Bugs fixed
+- **Wrong amounts announced.** Amounts of ₹1,000 or more written without commas were cut short: ₹1500 was announced as ₹150 and ₹12000 as ₹120. Fixed in `UpiNotificationParser`.
+- **Balance read as the payment.** Bank SMS that mention the balance first ("Avl Bal Rs 45,000. Rs 750 credited") announced ₹45,000. Balance figures are now ignored.
+- **False alarms.** Salary and interest credits, Amazon refunds and WhatsApp chat messages that mention money were announced as customer payments. SMS alerts now need UPI wording, and chat or shopping apps need UPI or payment wording.
+- **Missed payments.** Names such as "Hotpot Cafe" (contains "otp") and phrases like "₹250 sent to you" were rejected. Keywords now match whole words.
+- **Double announcements.** A bank SMS arriving more than 5 seconds after the app alert was announced again. The window is now 90 seconds for app plus SMS, still 5 seconds between two UPI apps (see `PaymentDeduplicator`).
+- **"Reset Data" deleted real payments** with one tap. It now removes demo payments only, after a confirmation.
+- **QR could pay a stranger.** Before setup, the QR code used the sample ID `mystore@okaxis`. No QR, share or UPI launch happens until a real UPI ID is saved, and UPI IDs are validated properly.
+- **Invented UPI handles.** Real payments were saved with made-up IDs like `rahul47@gpay` and shown on receipts. Only an ID that is really in the alert is stored now.
+- **Counter QR payments** were filed under a randomly chosen UPI app. They are now recorded as "Counter QR".
+- **Wrong totals.** "All-time" and today's totals were worked out from the latest 200 payments, counted demo money in the daily report after setup, and did not reset at midnight while the app stayed open. Totals now come from the database, exclude demo payments after setup, and roll over at midnight.
+- **Silent alerts.** When the chosen language's voice is not installed, the English voice was given Hindi or Tamil text and stayed silent. It now speaks the English wording. The voice engine also gets 8 seconds (was 2.5) to start when the app is woken by a notification.
+- **Possible crash** when background mode was switched off while the service was still starting. Fixed in `SoundboxForegroundService`.
+- **Every bold text rendered as regular.** All font weights pointed at the Regular font file. Real Medium, SemiBold and Bold files are now bundled (SIL Open Font License, from the official Plus Jakarta Sans and JetBrains Mono repos).
+- **Blank status-bar icon** for the background notification; it now uses a proper white speaker icon.
+- A damaged settings file no longer crashes the app.
+
+- **"App not installed" when updating.** The build workflow created a new signing key on every build, so each APK clashed with the one already on the phone. A fixed debug key (`debug.keystore.base64`) is now in the repo, so future APKs install over each other. Uninstall the old app once before installing the first new build.
+- **Notification access** now opens PayChime's own switch on Android 11 and newer, instead of the full list of apps.
+
+## New features
+- **Say today's total**: a second key on the soundbox card speaks today's collection and payment count in the chosen language.
+- **Daily goal**: pick a target in Settings; progress shows as a segment meter on the soundbox display and in the shared daily report.
+- **Say which app received it**: optional, e.g. "Payment received on Google Pay".
+- **Repeat each announcement**: optional, for noisy counters.
+- **Last 7 days chart** on the dashboard, with yesterday's total.
+- The daily report now includes the date and the goal.
+
+## Tests
+`UpiParserRegressionTest` and `AnnouncementLogicTest` cover the fixes above (21 tests). The existing tests still pass.

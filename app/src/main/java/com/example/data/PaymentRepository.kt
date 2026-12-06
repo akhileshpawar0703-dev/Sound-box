@@ -1,0 +1,24 @@
+package com.example.data
+
+import kotlinx.coroutines.flow.Flow
+
+class PaymentRepository(private val paymentDao: PaymentDao) {
+  val payments: Flow<List<PaymentEntity>> = paymentDao.observeRecentPayments()
+
+  val allTotal: Flow<Double> = paymentDao.observeAllTotal()
+  val allCount: Flow<Int> = paymentDao.observeAllCount()
+  val liveTotal: Flow<Double> = paymentDao.observeLiveTotal()
+  val liveCount: Flow<Int> = paymentDao.observeLiveCount()
+
+  fun paymentsSince(sinceMillis: Long): Flow<List<PaymentEntity>> =
+    paymentDao.observePaymentsSince(sinceMillis)
+
+  suspend fun recordPayment(payment: PaymentEntity): Long = paymentDao.insertPayment(payment)
+
+  suspend fun deletePayment(id: Long) = paymentDao.deleteById(id)
+
+  suspend fun clearAllPayments() = paymentDao.clearAll()
+
+  /** Removes only the sample and demo payments; real payments are kept. */
+  suspend fun clearSimulatedPayments() = paymentDao.deleteSimulated()
+}
