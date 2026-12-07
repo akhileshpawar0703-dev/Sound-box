@@ -5,10 +5,13 @@ import com.example.audio.SoundboxAnnouncer
 import com.example.data.KhataDatabase
 import com.example.data.KhataRepository
 import com.example.data.PayChimeDatabase
+import com.example.data.RuntimeStore
 import com.example.data.PaymentEntity
 import com.example.data.PaymentRepository
 import com.example.data.SettingsRepository
 import com.example.data.SoundboxSettings
+import com.example.domain.CatchUpRules
+import com.example.domain.DetectionEntry
 import com.example.domain.ParsedUpiNotification
 import com.example.domain.PaymentDeduplicator
 import com.example.model.SupportedUpiApps
@@ -19,6 +22,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -35,6 +41,20 @@ class PayChimeApplication : Application() {
   val settingsRepository: SettingsRepository by lazy { SettingsRepository(this) }
   val soundboxAnnouncer: SoundboxAnnouncer by lazy { SoundboxAnnouncer(this) }
   val paymentDeduplicator = PaymentDeduplicator()
+  val runtimeStore: RuntimeStore by lazy { RuntimeStore(this) }
+
+  private val _detections = MutableStateFlow<List<DetectionEntry>>(emptyList())
+
+  /** The latest alerts seen from payment apps and what became of each. Kept in memory only. */
+  val detections: StateFlow<List<DetectionEntry>> = _detections.asStateFlow()
+
+  fun recordDetection(entry: DetectionEntry) {
+    _detections.update { CatchUpRules.append(it, entry) }
+  }
+
+  fun clearDetections() {
+    _detections.value = emptyList()
+  }
 
   private val latestSettings = MutableStateFlow(SoundboxSettings())
 
@@ -80,38 +100,62 @@ class PayChimeApplication : Application() {
     }
   }
 
-  fun onAutomaticUpiPaymentDetected(parsed: ParsedUpiNotification) {
-    applicationScope.launch {
-      val settings = runCatching { settingsRepository.settings.first() }.getOrElse { latestSettings.value }
-      if (!settings.autoListenEnabled) return@launch
+  /** What became of a payment alert that was read from a notification. */
+  enum class DetectedResult {
+    RECORDED,
+    ALREADY_RECORDED,
+    LISTENING_OFF,
+  }
 
-      // Saving can fail (for example when the phone's storage is full). The customer is still
-      // standing at the counter, so the spoken alert must not depend on it.
-      runCatching {
-        paymentRepository.recordPayment(
-          PaymentEntity(
-            amount = parsed.amount,
-            payerName = parsed.payerName,
-            // Only a UPI ID that was really in the alert is stored; this used to be a made-up
-            // handle such as "rahul47@gpay" shown on receipts as if it were real.
-            upiHandle = parsed.payerVpa,
-            appId = parsed.appId,
-            appName = parsed.appName,
-            isSimulated = false,
-            timestampMillis = System.currentTimeMillis(),
-          ),
-        )
-      }
+  /**
+   * Saves a payment read from an alert and speaks it. [timestampMillis] is when the alert was
+   * posted. For [lateScan] alerts (found in the notification shade after the listener was asleep)
+   * nothing is saved twice, and only fresh ones are spoken.
+   */
+  suspend fun handleDetectedPayment(
+    parsed: ParsedUpiNotification,
+    timestampMillis: Long = System.currentTimeMillis(),
+    lateScan: Boolean = false,
+  ): DetectedResult {
+    val settings = runCatching { settingsRepository.settings.first() }.getOrElse { latestSettings.value }
+    if (!settings.autoListenEnabled) return DetectedResult.LISTENING_OFF
 
-      if (!settings.isMuted) {
-        // "on Bank SMS" or "on UPI App" would sound odd, so only real app names are spoken.
-        val spokenApp =
-          parsed.appName.takeIf {
-            parsed.appId != "bank_sms" && parsed.appId != SupportedUpiApps.OTHER_UPI_ID
-          }
-        soundboxAnnouncer.announcePayment(parsed.amount, settings, spokenApp, parsed.payerName)
-      }
+    if (lateScan) {
+      val window = CatchUpRules.recordWindow(timestampMillis)
+      val alreadySaved =
+        runCatching { paymentRepository.hasLivePaymentNear(parsed.amount, window.first, window.last) }
+          .getOrDefault(false)
+      if (alreadySaved || runtimeStore.wasDeleted(timestampMillis)) return DetectedResult.ALREADY_RECORDED
     }
+
+    // Saving can fail (for example when the phone's storage is full). The customer is still
+    // standing at the counter, so the spoken alert must not depend on it.
+    runCatching {
+      paymentRepository.recordPayment(
+        PaymentEntity(
+          amount = parsed.amount,
+          payerName = parsed.payerName,
+          // Only a UPI ID that was really in the alert is stored; this used to be a made-up
+          // handle such as "rahul47@gpay" shown on receipts as if it were real.
+          upiHandle = parsed.payerVpa,
+          appId = parsed.appId,
+          appName = parsed.appName,
+          isSimulated = false,
+          timestampMillis = timestampMillis,
+        ),
+      )
+    }
+
+    val speakNow = !settings.isMuted && (!lateScan || CatchUpRules.shouldAnnounce(timestampMillis, System.currentTimeMillis()))
+    if (speakNow) {
+      // "on Bank SMS" or "on UPI App" would sound odd, so only real app names are spoken.
+      val spokenApp =
+        parsed.appName.takeIf {
+          parsed.appId != "bank_sms" && parsed.appId != SupportedUpiApps.OTHER_UPI_ID
+        }
+      soundboxAnnouncer.announcePayment(parsed.amount, settings, spokenApp, parsed.payerName)
+    }
+    return DetectedResult.RECORDED
   }
 
   override fun onTerminate() {

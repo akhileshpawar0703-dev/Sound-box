@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.PersonAdd
@@ -68,6 +69,7 @@ fun UdharScreen(
   onAddCustomer: (name: String, phone: String, onAdded: (Long) -> Unit) -> Unit,
   onOpenCustomer: (Long) -> Unit,
   onExport: () -> Unit,
+  onBack: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   var showAddDialog by rememberSaveable { mutableStateOf(false) }
@@ -102,6 +104,9 @@ fun UdharScreen(
     ) {
       item(key = "udhar_header") {
         Row(verticalAlignment = Alignment.CenterVertically) {
+          IconButton(onClick = onBack, modifier = Modifier.testTag("udhar_back_button")) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+          }
           Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
               text = "Udhar khata",

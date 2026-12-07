@@ -38,6 +38,12 @@ interface PaymentDao {
   suspend fun getBetween(fromMillis: Long, toMillis: Long): List<PaymentEntity>
 
   @Query(
+    "SELECT COUNT(*) FROM payments WHERE isSimulated = 0 AND ABS(amount - :amount) < 0.005 " +
+      "AND timestampMillis >= :fromMillis AND timestampMillis <= :toMillis",
+  )
+  suspend fun countLiveNear(amount: Double, fromMillis: Long, toMillis: Long): Int
+
+  @Query(
     "SELECT * FROM payments WHERE isSimulated = 0 OR :includeDemo = 1 " +
       "ORDER BY timestampMillis DESC LIMIT 1",
   )

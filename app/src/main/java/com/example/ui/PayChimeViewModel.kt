@@ -27,6 +27,7 @@ import com.example.service.InstalledUpiApp
 import com.example.service.SystemReadinessStatus
 import com.example.service.SystemStatusHelper
 import com.example.service.UpiIntentResponse
+import com.example.service.UpiNotificationListenerService
 import com.example.service.UpiTxnStatus
 import java.io.File
 import java.text.SimpleDateFormat
@@ -425,6 +426,29 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
     }
   }
 
+  /** Asks the system to reconnect the alert listener, then looks for payments it missed. */
+  fun reconnectListener() {
+    SystemStatusHelper.requestListenerRebind(getApplication())
+    viewModelScope.launch {
+      delay(1_500L)
+      refreshSystemStatus()
+      scanForMissedPayments(announceWhenNone = false)
+    }
+  }
+
+  /** Looks through the notification shade for payment alerts that were never counted. */
+  fun scanForMissedPayments(announceWhenNone: Boolean = true) {
+    viewModelScope.launch {
+      val examined = withContext(Dispatchers.Default) { UpiNotificationListenerService.scanNow() }
+      when {
+        examined < 0 ->
+          _toastEvents.tryEmit("Alert listener is not connected. Tap \"Reconnect\", or turn Notification access off and on.")
+        announceWhenNone || examined > 0 ->
+          _toastEvents.tryEmit("Checked $examined recent alert${if (examined == 1) "" else "s"}. See the list below.")
+      }
+    }
+  }
+
   fun refreshSystemStatus() {
     readinessFlow.value = SystemStatusHelper.checkReadiness(getApplication())
     app.syncBackgroundServiceState()
@@ -787,6 +811,8 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
       paymentRepository.clearAllPayments()
       app.khataRepository.clearAll()
       settingsRepository.clearAll()
+      app.runtimeStore.resetAfterErase(System.currentTimeMillis())
+      app.clearDetections()
       unlockedFlow.value = true
       _toastEvents.tryEmit("Account deleted. All PayChime data on this phone was erased.")
     }
@@ -954,6 +980,8 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
   }
 
   fun deletePayment(id: Long) {
+    // Remember the time, so a later scan of the notification shade cannot bring it back.
+    uiState.value.payments.firstOrNull { it.id == id }?.let { app.runtimeStore.rememberDeleted(it.timestampMillis) }
     viewModelScope.launch { paymentRepository.deletePayment(id) }
   }
 

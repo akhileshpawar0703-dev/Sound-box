@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Dataset
@@ -40,7 +39,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -86,7 +84,6 @@ fun DashboardScreen(
   onResetDemoData: () -> Unit,
   onGoToSoundbox: () -> Unit,
   modifier: Modifier = Modifier,
-  onBack: () -> Unit = {},
 ) {
   var showResetDialog by remember { mutableStateOf(false) }
 
@@ -98,19 +95,11 @@ fun DashboardScreen(
     ) {
       item(key = "dash_header") {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag("dashboard_back_button")) {
-              Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = stringResource(R.string.action_back),
-              )
-            }
-            Text(
-              text = stringResource(R.string.dashboard_title),
-              style = MaterialTheme.typography.headlineMedium,
-              color = MaterialTheme.colorScheme.onBackground,
-            )
-          }
+          Text(
+            text = stringResource(R.string.dashboard_title),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+          )
           Text(
             text = stringResource(R.string.dashboard_subtitle),
             style = MaterialTheme.typography.bodyMedium,

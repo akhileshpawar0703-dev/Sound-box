@@ -24,13 +24,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.AutoGraph
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SpeakerPhone
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.QrCode2
@@ -78,15 +76,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.PayChimeApplication
 import com.example.R
 import com.example.security.AppLock
 import com.example.security.findFragmentActivity
+import com.example.service.SystemStatusHelper
 import com.example.ui.components.Celebration
 import com.example.ui.components.LocalHideAmounts
 import com.example.ui.components.PaymentSuccessOverlay
 import com.example.ui.screens.LockScreen
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.CustomerLedgerScreen
+import com.example.ui.screens.DetectionScreen
 import com.example.ui.screens.UdharScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.GuideScreen
@@ -107,6 +108,7 @@ object PayChimeRoutes {
   const val GUIDE = "guide"
   const val PROFILE = "profile"
   const val ABOUT = "about"
+  const val DETECTION = "detection"
   const val UDHAR = "udhar"
   const val UDHAR_CUSTOMER = "udhar_customer/{customerId}"
 
@@ -119,7 +121,8 @@ private val sideRoutes =
     PayChimeRoutes.GUIDE,
     PayChimeRoutes.PROFILE,
     PayChimeRoutes.ABOUT,
-    PayChimeRoutes.DASHBOARD,
+    PayChimeRoutes.DETECTION,
+    PayChimeRoutes.UDHAR,
     PayChimeRoutes.UDHAR_CUSTOMER,
   )
 
@@ -141,11 +144,11 @@ private val navTabs =
       testTag = "nav_tab_soundbox",
     ),
     NavTab(
-      route = PayChimeRoutes.UDHAR,
-      labelRes = R.string.nav_udhar,
-      selectedIcon = Icons.Rounded.AccountBalanceWallet,
-      unselectedIcon = Icons.Outlined.AccountBalanceWallet,
-      testTag = "nav_tab_udhar",
+      route = PayChimeRoutes.DASHBOARD,
+      labelRes = R.string.nav_dashboard,
+      selectedIcon = Icons.Rounded.AutoGraph,
+      unselectedIcon = Icons.Outlined.AutoGraph,
+      testTag = "nav_tab_dashboard",
     ),
     NavTab(
       route = PayChimeRoutes.QR_PAY,
@@ -268,6 +271,7 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val udharViewModel: UdharViewModel = viewModel()
+  val detections by (context.applicationContext as PayChimeApplication).detections.collectAsStateWithLifecycle()
   val udharState by udharViewModel.uiState.collectAsStateWithLifecycle()
 
   DisposableEffect(lifecycleOwner) {
@@ -431,9 +435,9 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
                 onTestVoice = viewModel::testVoice,
                 onToggleAutoDemo = viewModel::toggleAutoDemo,
                 onToggleRushHour = viewModel::setDemoRushHour,
-                onOpenDashboard = { navController.navigate(PayChimeRoutes.DASHBOARD) },
+                onOpenDashboard = { navigateToTab(PayChimeRoutes.DASHBOARD) },
                 udharSummary = udharState.summary,
-                onOpenUdhar = { navigateToTab(PayChimeRoutes.UDHAR) },
+                onOpenUdhar = { navController.navigate(PayChimeRoutes.UDHAR) },
                 onOpenQrPay = { navigateToTab(PayChimeRoutes.QR_PAY) },
                 onOpenGuide = { navController.navigate(PayChimeRoutes.GUIDE) },
                 onSeeAllHistory = { navigateToTab(PayChimeRoutes.HISTORY) },
@@ -450,7 +454,6 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
                 onRunRushBurst = viewModel::runRushHourBurst,
                 onResetDemoData = viewModel::resetDemoData,
                 onGoToSoundbox = { navigateToTab(PayChimeRoutes.SOUNDBOX) },
-                onBack = { navController.popBackStack() },
               )
             }
 
@@ -460,6 +463,7 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
                 onAddCustomer = udharViewModel::addCustomer,
                 onOpenCustomer = { id -> navController.navigate(PayChimeRoutes.udharCustomer(id)) },
                 onExport = udharViewModel::exportCsv,
+                onBack = { navController.popBackStack() },
               )
             }
 
@@ -533,12 +537,26 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
                 onBigPaymentSelected = viewModel::setBigPaymentThreshold,
                 onOpenProfile = { navController.navigate(PayChimeRoutes.PROFILE) },
                 onOpenAbout = { navController.navigate(PayChimeRoutes.ABOUT) },
+                onOpenDetection = { navController.navigate(PayChimeRoutes.DETECTION) },
                 onVoiceSelected = viewModel::setVoiceName,
                 onPreviewVoice = viewModel::previewVoice,
                 onToneSelected = viewModel::setVoiceTone,
                 onAnnounceStyleSelected = viewModel::setAnnounceStyle,
                 onChimeStyleSelected = viewModel::setChimeStyle,
                 onPreviewChime = viewModel::previewChime,
+              )
+            }
+
+            composable(PayChimeRoutes.DETECTION) {
+              DetectionScreen(
+                entries = detections,
+                readiness = uiState.readiness,
+                onBack = { navController.popBackStack() },
+                onReconnect = viewModel::reconnectListener,
+                onScan = { viewModel.scanForMissedPayments() },
+                onOpenAccessSettings = { SystemStatusHelper.openNotificationListenerSettings(context) },
+                onOpenBatterySettings = { SystemStatusHelper.openBatterySettings(context) },
+                onClear = { (context.applicationContext as PayChimeApplication).clearDetections() },
               )
             }
 

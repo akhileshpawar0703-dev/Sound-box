@@ -100,6 +100,7 @@ fun SettingsScreen(
   onBigPaymentSelected: (Long) -> Unit = {},
   onOpenProfile: () -> Unit = {},
   onOpenAbout: () -> Unit = {},
+  onOpenDetection: () -> Unit = {},
   onVoiceSelected: (String) -> Unit = {},
   onPreviewVoice: (String) -> Unit = {},
   onToneSelected: (VoiceTone) -> Unit = {},
@@ -573,6 +574,43 @@ fun SettingsScreen(
           onPreviewChime = onPreviewChime,
           onMoreVoices = { SystemStatusHelper.openTtsSettings(context) },
         )
+      }
+
+      item(key = "detection_link_card") {
+        ElevatedCard(
+          shape = RoundedCornerShape(20.dp),
+          colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+          Row(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .clickable(onClick = onOpenDetection)
+                .padding(16.dp)
+                .testTag("settings_open_detection_row"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.primary,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = "Payment not heard?",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+              Text(
+                text = "See what PayChime received, reconnect, and find missed payments",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+        }
       }
 
       // Guide Card

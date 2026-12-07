@@ -194,23 +194,60 @@ object UpiNotificationParser {
       "messages",
     )
 
+  /** The result of reading one alert: the payment, or the reason it was not counted. */
+  data class ParseOutcome(val parsed: ParsedUpiNotification?, val reason: String)
+
   fun parse(
     packageName: String,
     title: String?,
     body: String?,
     allowBankSms: Boolean = true,
-  ): ParsedUpiNotification? {
+  ): ParsedUpiNotification? = evaluate(packageName, title, body, allowBankSms).parsed
+
+  /** True for alerts from a UPI app, a bank app or an SMS app: the only ones PayChime reads. */
+  fun isPaymentSource(packageName: String): Boolean =
+    SupportedUpiApps.findByPackage(packageName) != null || smsAndBankPackages.containsKey(packageName)
+
+  /** A readable name for where an alert came from. */
+  fun sourceLabel(packageName: String): String =
+    SupportedUpiApps.findByPackage(packageName)?.displayName
+      ?: smsAndBankPackages[packageName]?.second
+      ?: packageName
+
+  /**
+   * Whether an alert is worth showing in the "why was my payment not heard" list. Chat, shopping
+   * and SMS apps carry private messages, so only alerts that talk about money and UPI are kept,
+   * and anything that looks like a one-time code is never kept.
+   */
+  fun isWorthLogging(packageName: String, title: String?, body: String?): Boolean {
+    if (!isPaymentSource(packageName)) return false
+    val text = (title.orEmpty() + " " + body.orEmpty()).lowercase(Locale.ROOT)
+    if (text.contains("otp") || text.contains("verification code") || text.contains("password")) return false
+    val knownApp = SupportedUpiApps.findByPackage(packageName)
+    if (knownApp != null && !knownApp.requiresUpiContext) return true
+    // Chat, shopping and SMS apps are only kept when the text itself talks about UPI.
+    return text.contains("upi") || text.contains("paid you")
+  }
+
+  fun evaluate(
+    packageName: String,
+    title: String?,
+    body: String?,
+    allowBankSms: Boolean = true,
+  ): ParseOutcome {
+    fun skip(reason: String) = ParseOutcome(null, reason)
+
     val cleanTitle = title?.trim().orEmpty()
     val cleanBody = body?.trim().orEmpty()
     val combined = listOf(cleanTitle, cleanBody).filter { it.isNotBlank() }.joinToString(" ")
-    if (combined.isBlank()) return null
+    if (combined.isBlank()) return skip("The alert had no text")
 
     val lower = toYouRegex.replace(combined.lowercase(Locale.ROOT), "$1 you")
 
     val knownUpiApp = SupportedUpiApps.findByPackage(packageName)
     val bankOrSmsApp = smsAndBankPackages[packageName]
     val isSmsPackage = bankOrSmsApp?.first == "bank_sms"
-    if (isSmsPackage && !allowBankSms) return null
+    if (isSmsPackage && !allowBankSms) return skip("Bank SMS alerts are switched off in Settings")
 
     val strongUpiContext = lower.contains("upi") || lower.contains("vpa") || vpaRegex.containsMatchIn(lower)
     val paidPhrase =
@@ -221,43 +258,49 @@ object UpiNotificationParser {
       when {
         knownUpiApp != null -> {
           // Chat, shopping and rewards apps also use these package names.
-          if (knownUpiApp.requiresUpiContext && !mentionsUpi && !lower.contains("sent you")) return null
+          if (knownUpiApp.requiresUpiContext && !mentionsUpi && !lower.contains("sent you")) {
+            return skip("A message from a chat or shopping app, with no payment wording")
+          }
           knownUpiApp.id to knownUpiApp.displayName
         }
         bankOrSmsApp != null -> {
           // Salary, interest and refund credits are not customer payments: insist on UPI wording.
-          if (!strongUpiContext) return null
+          if (!strongUpiContext) return skip("A bank message without \"UPI\" in it (salary, interest and refunds are skipped on purpose)")
           bankOrSmsApp
         }
         mentionsUpi -> SupportedUpiApps.OTHER_UPI_ID to "UPI App"
-        else -> return null
+        else -> return skip("Not from a payment app")
       }
 
     // Reject debits, requests, OTPs, and promotional notifications
-    if (negativePatterns.any { it.containsMatchIn(lower) }) {
-      return null
+    val blockedBy = negativePatterns.indexOfFirst { it.containsMatchIn(lower) }
+    if (blockedBy >= 0) {
+      return skip("Looks like a debit, request, offer or summary (it contains \"${negativeKeywords[blockedBy].trim()}\")")
     }
 
     // Require an incoming/credit signal
     val hasPositiveSignal =
       positiveKeywords.any { lower.contains(it) } || creditMarkerRegex.containsMatchIn(lower)
     if (!hasPositiveSignal) {
-      return null
+      return skip("No \"received\", \"paid you\" or \"credited\" wording")
     }
 
-    val amount = extractAmount(combined) ?: return null
-    if (amount < 1.0 || amount > 500_000.0) return null
+    val amount = extractAmount(combined) ?: return skip("No rupee amount found in the text")
+    if (amount < 1.0 || amount > 500_000.0) return skip("The amount is outside ₹1 to ₹5,00,000")
 
     val payerName = extractPayerName(cleanTitle, cleanBody, isSmsOrBank = bankOrSmsApp != null)
 
-    return ParsedUpiNotification(
-      amount = amount,
-      payerName = payerName,
-      appId = appPair.first,
-      appName = appPair.second,
-      rawSummary = combined.take(160),
-      payerVpa = payerVpaRegex.find(combined)?.groupValues?.getOrNull(1)?.lowercase(Locale.ROOT).orEmpty(),
-      isBankOrSms = bankOrSmsApp != null,
+    return ParseOutcome(
+      ParsedUpiNotification(
+        amount = amount,
+        payerName = payerName,
+        appId = appPair.first,
+        appName = appPair.second,
+        rawSummary = combined.take(160),
+        payerVpa = payerVpaRegex.find(combined)?.groupValues?.getOrNull(1)?.lowercase(Locale.ROOT).orEmpty(),
+        isBankOrSms = bankOrSmsApp != null,
+      ),
+      "Counted",
     )
   }
 

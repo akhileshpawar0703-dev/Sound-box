@@ -76,3 +76,10 @@
 - It updates by itself when a payment arrives, when udhar changes, when settings change, at midnight and every 30 minutes.
 - Privacy: because a widget sits where anyone can see it, amounts show as "₹ ••••" whenever "Hide amounts" or "App lock" is on. It reads only the databases on the phone and needs no internet.
 - Tests: `WidgetRulesTest` (4 more; 68 in the offline suite).
+
+## Missed first payment, and the Dashboard tab
+- **Dashboard is back on the bottom bar**, where Udhar was. Udhar is still there as a screen opened from the Udhar card on Home.
+- **Payments that arrive while the app is asleep are now caught.** On OnePlus and similar phones, swiping PayChime away can stop the alert listener, so the first payment after that went unheard. The alert is still waiting in the notification shade, so when the listener reconnects PayChime now reads the recent alerts there (up to 6 hours old), saves any payment it never counted and speaks it if it is fresh (under 10 minutes). It never counts a payment twice, and it does not bring back a payment you deleted or anything from before "Delete account".
+- **Settings > Payment not heard?** shows whether notification access is on and the listener is connected, has Reconnect and Find missed buttons, and lists the latest alerts from payment apps with the reason each one was counted or skipped. The list stays in memory only. OTP-style messages and ordinary chats are never listed.
+- Alerts that hold their text in an inbox list or ticker line are now read too.
+- Tests: `DetectionAndCatchUpTest` checks that a ₹1 payment is counted in seven common alert styles, plus the skip reasons and the late-scan rules (78 in the offline suite).

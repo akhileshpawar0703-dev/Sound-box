@@ -20,6 +20,10 @@ class PaymentRepository(private val paymentDao: PaymentDao) {
   /** The newest payment, for replaying it; demo payments only count when [includeDemo] is true. */
   suspend fun latestPayment(includeDemo: Boolean): PaymentEntity? = paymentDao.getLatest(includeDemo)
 
+  /** True when a real payment of this amount was already saved around [fromMillis]..[toMillis]. */
+  suspend fun hasLivePaymentNear(amount: Double, fromMillis: Long, toMillis: Long): Boolean =
+    paymentDao.countLiveNear(amount, fromMillis, toMillis) > 0
+
   suspend fun recordPayment(payment: PaymentEntity): Long = paymentDao.insertPayment(payment)
 
   suspend fun deletePayment(id: Long) = paymentDao.deleteById(id)
