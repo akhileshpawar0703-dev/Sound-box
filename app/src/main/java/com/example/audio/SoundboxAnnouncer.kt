@@ -123,14 +123,18 @@ class SoundboxAnnouncer(private val context: Context) {
     vibrateEnabled: Boolean,
     repeat: Boolean = false,
     appName: String? = null,
+    bigPayment: Boolean = false,
+    thankYou: String? = null,
   ) {
     if (vibrateEnabled) {
       triggerHapticPulse()
     }
     queue.trySend(
       AnnouncementRequest(
-        phrase = SpeechPhraseFormatter.formatAnnouncement(amount, language, appName),
-        fallbackPhrase = SpeechPhraseFormatter.formatAnnouncement(amount, SoundboxLanguage.EN, appName),
+        phrase = SpeechPhraseFormatter.formatAnnouncement(amount, language, appName, bigPayment, thankYou),
+        // The thank-you line is written in the merchant's own language, so the English fallback
+        // leaves it out rather than have an English voice mangle it.
+        fallbackPhrase = SpeechPhraseFormatter.formatAnnouncement(amount, SoundboxLanguage.EN, appName, bigPayment),
         language = language,
         volume = volume,
         speechRate = speechRate,
@@ -151,6 +155,8 @@ class SoundboxAnnouncer(private val context: Context) {
       vibrateEnabled = settings.vibrateEnabled,
       repeat = settings.repeatAnnouncement,
       appName = if (settings.announceApp) appName else null,
+      bigPayment = settings.isBigPayment(amount),
+      thankYou = settings.thankYouMessage.takeIf { it.isNotBlank() },
     )
   }
 

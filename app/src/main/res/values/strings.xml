@@ -2,7 +2,7 @@
     <string name="app_name">PayChime</string>
 
     <!-- Navigation -->
-    <string name="nav_soundbox">Soundbox</string>
+    <string name="nav_soundbox">Home</string>
     <string name="nav_dashboard">Dashboard</string>
     <string name="nav_qr_pay">QR Pay</string>
     <string name="nav_history">History</string>
@@ -169,4 +169,51 @@
     <string name="auto_setup_step_1">Tap “Enable Notification Access” and try to switch PayChime on. If Android says “Restricted setting”, tap OK.</string>
     <string name="auto_setup_step_2">Tap “Open App Info”, then ⋮ (top right) → “Allow restricted settings”. Confirm with your PIN or fingerprint if asked. No ⋮? Press and hold the PayChime icon on your home screen → App info.</string>
     <string name="auto_setup_step_3">Come back here, tap “Enable Notification Access” again and switch PayChime on.</string>
+
+    <!-- GPay-style home, success moment and merchant tools -->
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="hero_today_collection">Today\'s collection</string>
+    <string name="hero_one_payment">1 payment</string>
+    <string name="hero_many_payments">%1$d payments</string>
+    <string name="hero_vs_yesterday_up">▲ %1$d%% vs yesterday</string>
+    <string name="hero_vs_yesterday_down">▼ %1$d%% vs yesterday</string>
+    <string name="hero_goal_label">Daily goal %1$s</string>
+    <string name="hero_last_payment_meta">%1$s • %2$s</string>
+    <string name="hero_waiting">Waiting for your first payment. It will be announced here the moment it arrives.</string>
+    <string name="quick_reports">Reports</string>
+    <string name="quick_replay">Replay</string>
+    <string name="quick_say_total">Say total</string>
+    <string name="success_payment_received">Payment received</string>
+    <string name="success_big_payment">Big payment received</string>
+
+    <string name="shop_tools_title">Shop tools</string>
+    <string name="settings_thank_you_title">Thank-you message</string>
+    <string name="settings_thank_you_off">Off. Tap to add a line the soundbox says after each amount.</string>
+    <string name="settings_thank_you_help">Spoken after the amount, in your announcement language. For example: Thank you, visit again.</string>
+    <string name="settings_thank_you_turn_off">Turn off</string>
+    <string name="settings_big_payment_title">Big payment alert</string>
+    <string name="settings_big_payment_subtitle">Payments of at least this amount are announced as a big payment and celebrated on screen.</string>
+    <string name="settings_lock_title">App lock</string>
+    <string name="settings_lock_subtitle">Ask for fingerprint, face or phone PIN to open PayChime. Payment alerts keep working.</string>
+    <string name="settings_lock_unavailable">Set a screen lock (PIN, pattern or fingerprint) in your phone settings first.</string>
+    <string name="settings_lock_confirm">Confirm it is you to turn on the app lock</string>
+    <string name="lock_title">PayChime is locked</string>
+    <string name="lock_subtitle">%1$s is safe. Payment alerts keep working while the app is locked.</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_prompt_title">Unlock PayChime</string>
+    <string name="lock_prompt_subtitle">Use your fingerprint, face or phone PIN</string>
+
+    <string name="history_export_csv">Export payments as CSV</string>
+    <string name="export_today">Today</string>
+    <string name="export_last_7_days">Last 7 days</string>
+    <string name="export_this_month">This month</string>
+    <string name="export_all_time">All time</string>
+    <string name="dashboard_top_customers_title">Top customers this week</string>
+    <string name="dashboard_top_customers_subtitle">Who paid you the most in the last 7 days</string>
+
+    <string name="tile_label">PayChime sound</string>
+    <string name="tile_sound_on">Sound on</string>
+    <string name="tile_muted">Muted</string>
 </resources>

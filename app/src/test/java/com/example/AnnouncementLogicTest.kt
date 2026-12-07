@@ -8,6 +8,7 @@ import com.example.model.SoundboxLanguage
 import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -131,5 +132,44 @@ class AnnouncementLogicTest {
     assertFalse(UpiIdRules.isUsable("shop@"))
     assertFalse(UpiIdRules.isUsable("shop@ok axis"))
     assertFalse(UpiIdRules.isUsable("shop@gmail.com"))
+  }
+
+  @Test
+  fun `big payments are called out before the amount`() {
+    assertEquals(
+      "Big payment. Payment received. two thousand rupees.",
+      SpeechPhraseFormatter.formatAnnouncement(2000.0, SoundboxLanguage.EN, bigPayment = true),
+    )
+    assertEquals(
+      "बड़ा भुगतान. 2000 रुपये प्राप्त हुए",
+      SpeechPhraseFormatter.formatAnnouncement(2000.0, SoundboxLanguage.HI, bigPayment = true),
+    )
+  }
+
+  @Test
+  fun `thank you line follows the amount and ends with a stop`() {
+    assertEquals(
+      "Payment received. ten rupees. Thank you, visit again.",
+      SpeechPhraseFormatter.formatAnnouncement(10.0, SoundboxLanguage.EN, thankYou = "Thank you, visit again"),
+    )
+    assertEquals(
+      "250 रुपये प्राप्त हुए. धन्यवाद!",
+      SpeechPhraseFormatter.formatAnnouncement(250.0, SoundboxLanguage.HI, thankYou = "धन्यवाद!"),
+    )
+  }
+
+  @Test
+  fun `thank you line is cleaned and limited`() {
+    assertNull(SpeechPhraseFormatter.cleanThankYou(null))
+    assertNull(SpeechPhraseFormatter.cleanThankYou("   "))
+    assertEquals("Thanks a lot.", SpeechPhraseFormatter.cleanThankYou("  Thanks \n a\t lot  "))
+    assertEquals(81, SpeechPhraseFormatter.cleanThankYou("a".repeat(200))!!.length)
+  }
+
+  @Test
+  fun `big payment limit of zero means off`() {
+    assertFalse(com.example.data.SoundboxSettings(bigPaymentThreshold = 0L).isBigPayment(1_000_000.0))
+    assertTrue(com.example.data.SoundboxSettings(bigPaymentThreshold = 2000L).isBigPayment(2000.0))
+    assertFalse(com.example.data.SoundboxSettings(bigPaymentThreshold = 2000L).isBigPayment(1999.99))
   }
 }

@@ -31,6 +31,12 @@ interface PaymentDao {
   @Query("DELETE FROM payments WHERE isSimulated = 1")
   suspend fun deleteSimulated()
 
+  @Query(
+    "SELECT * FROM payments WHERE timestampMillis >= :fromMillis AND timestampMillis < :toMillis " +
+      "ORDER BY timestampMillis DESC",
+  )
+  suspend fun getBetween(fromMillis: Long, toMillis: Long): List<PaymentEntity>
+
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertPayment(payment: PaymentEntity): Long
 

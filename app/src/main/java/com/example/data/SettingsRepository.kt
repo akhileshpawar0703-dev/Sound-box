@@ -43,7 +43,16 @@ data class SoundboxSettings(
   val repeatAnnouncement: Boolean = false,
   /** Name the UPI app that received the money ("Payment received on Google Pay"). */
   val announceApp: Boolean = false,
-)
+  /** Said after the amount, for example "Thank you, visit again". Empty means off. */
+  val thankYouMessage: String = "",
+  /** Payments of at least this many rupees get a "big payment" call-out. 0 means off. */
+  val bigPaymentThreshold: Long = 0L,
+  /** Ask for fingerprint, face or phone PIN before the app's screens are shown. */
+  val appLockEnabled: Boolean = false,
+) {
+  fun isBigPayment(amount: Double): Boolean =
+    bigPaymentThreshold > 0L && amount >= bigPaymentThreshold.toDouble()
+}
 
 class SettingsRepository(private val context: Context) {
 
@@ -65,6 +74,9 @@ class SettingsRepository(private val context: Context) {
     val DAILY_GOAL = longPreferencesKey("daily_goal")
     val REPEAT_ANNOUNCEMENT = booleanPreferencesKey("repeat_announcement")
     val ANNOUNCE_APP = booleanPreferencesKey("announce_app")
+    val THANK_YOU = stringPreferencesKey("thank_you_message")
+    val BIG_PAYMENT = longPreferencesKey("big_payment_threshold")
+    val APP_LOCK = booleanPreferencesKey("app_lock")
   }
 
   val settings: Flow<SoundboxSettings> =
@@ -92,6 +104,9 @@ class SettingsRepository(private val context: Context) {
         dailyGoal = (prefs[Keys.DAILY_GOAL] ?: 0L).coerceAtLeast(0L),
         repeatAnnouncement = prefs[Keys.REPEAT_ANNOUNCEMENT] ?: false,
         announceApp = prefs[Keys.ANNOUNCE_APP] ?: false,
+        thankYouMessage = prefs[Keys.THANK_YOU].orEmpty(),
+        bigPaymentThreshold = (prefs[Keys.BIG_PAYMENT] ?: 0L).coerceAtLeast(0L),
+        appLockEnabled = prefs[Keys.APP_LOCK] ?: false,
       )
     }
 
@@ -169,5 +184,17 @@ class SettingsRepository(private val context: Context) {
 
   suspend fun setAnnounceApp(enabled: Boolean) {
     context.payChimeDataStore.edit { it[Keys.ANNOUNCE_APP] = enabled }
+  }
+
+  suspend fun setThankYouMessage(message: String) {
+    context.payChimeDataStore.edit { it[Keys.THANK_YOU] = message.trim().take(80) }
+  }
+
+  suspend fun setBigPaymentThreshold(rupees: Long) {
+    context.payChimeDataStore.edit { it[Keys.BIG_PAYMENT] = rupees.coerceIn(0L, 100_000_000L) }
+  }
+
+  suspend fun setAppLockEnabled(enabled: Boolean) {
+    context.payChimeDataStore.edit { it[Keys.APP_LOCK] = enabled }
   }
 }

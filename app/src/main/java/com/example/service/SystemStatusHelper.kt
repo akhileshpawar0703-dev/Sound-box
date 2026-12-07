@@ -182,7 +182,7 @@ object SystemStatusHelper {
           packageName = pkg,
           label = label,
           appId = known?.id ?: SupportedUpiApps.OTHER_UPI_ID,
-          brandColorHex = known?.brandColorHex ?: 0xFF0B7A5C,
+          brandColorHex = known?.brandColorHex ?: 0xFF1A73E8,
         )
       }
       .sortedBy { it.label }

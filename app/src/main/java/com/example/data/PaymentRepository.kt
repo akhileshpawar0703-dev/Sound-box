@@ -13,6 +13,10 @@ class PaymentRepository(private val paymentDao: PaymentDao) {
   fun paymentsSince(sinceMillis: Long): Flow<List<PaymentEntity>> =
     paymentDao.observePaymentsSince(sinceMillis)
 
+  /** Every payment from [fromMillis] up to, but not including, [toMillis]; used for exports. */
+  suspend fun paymentsBetween(fromMillis: Long, toMillis: Long): List<PaymentEntity> =
+    paymentDao.getBetween(fromMillis, toMillis)
+
   suspend fun recordPayment(payment: PaymentEntity): Long = paymentDao.insertPayment(payment)
 
   suspend fun deletePayment(id: Long) = paymentDao.deleteById(id)

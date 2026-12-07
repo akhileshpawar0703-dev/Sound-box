@@ -1,11 +1,15 @@
 package com.example.ui
 
 import android.app.Application
+import android.net.Uri
+import android.os.SystemClock
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.PayChimeApplication
 import com.example.data.PaymentEntity
 import com.example.data.SoundboxSettings
+import com.example.domain.CsvExporter
 import com.example.domain.CurrencyFormatter
 import com.example.domain.UpiIdRules
 import com.example.model.SoundboxLanguage
@@ -17,11 +21,13 @@ import com.example.service.SystemReadinessStatus
 import com.example.service.SystemStatusHelper
 import com.example.service.UpiIntentResponse
 import com.example.service.UpiTxnStatus
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToLong
 import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -37,8 +43,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class HourlyCollection(
   val hour24: Int,
@@ -55,6 +63,24 @@ data class AppShareSlice(
   val percentage: Float,
   val colorHex: Long,
 )
+
+/** A payer who paid the shop several times this week. */
+data class TopCustomer(
+  val name: String,
+  val totalAmount: Double,
+  val count: Int,
+)
+
+/** Which payments a CSV export covers. */
+enum class ExportPeriod(val fileLabel: String) {
+  TODAY("today"),
+  LAST_7_DAYS("last-7-days"),
+  THIS_MONTH("this-month"),
+  ALL_TIME("all-time"),
+}
+
+/** A finished export, ready to hand to the share sheet. */
+data class ExportedFile(val uri: Uri, val paymentCount: Int)
 
 data class DailyCollection(
   val dayStartMillis: Long,
@@ -99,6 +125,10 @@ data class PayChimeUiState(
   val autoDemoEnabled: Boolean = false,
   val historySearchQuery: String = "",
   val historyAppFilter: String = "all",
+  /** False until the saved settings have been read, so a locked app never flashes its screens. */
+  val settingsLoaded: Boolean = false,
+  val isLocked: Boolean = false,
+  val topCustomers: List<TopCustomer> = emptyList(),
 ) {
   val lastPayment: PaymentEntity?
     get() = payments.firstOrNull()
@@ -162,6 +192,18 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
 
   private val _toastEvents = MutableSharedFlow<String>(extraBufferCapacity = 6)
   val toastEvents: SharedFlow<String> = _toastEvents.asSharedFlow()
+
+  private val unlockedFlow = MutableStateFlow(false)
+  private var backgroundedAtMillis = 0L
+
+  private val _paymentEvents =
+    MutableSharedFlow<PaymentEntity>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+  /** Emits each payment that arrives while the app is open, so the screen can celebrate it. */
+  val paymentEvents: SharedFlow<PaymentEntity> = _paymentEvents.asSharedFlow()
+
+  private val _exportEvents = MutableSharedFlow<ExportedFile>(extraBufferCapacity = 1)
+  val exportEvents: SharedFlow<ExportedFile> = _exportEvents.asSharedFlow()
 
   private var autoDemoJob: Job? = null
   private var rushBurstJob: Job? = null
@@ -231,6 +273,7 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
       historyFilterFlow,
       weekPaymentsFlow,
       ledgerTotalsFlow,
+      unlockedFlow,
     ) { values ->
       val settings = values[0] as SoundboxSettings
       @Suppress("UNCHECKED_CAST")
@@ -247,6 +290,7 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
       @Suppress("UNCHECKED_CAST")
       val weekPayments = values[11] as List<PaymentEntity>
       val ledger = values[12] as LedgerTotals
+      val unlocked = values[13] as Boolean
 
       val now = System.currentTimeMillis()
       val includeDemo = !settings.isSetupComplete
@@ -285,12 +329,53 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
         autoDemoEnabled = autoDemo,
         historySearchQuery = search,
         historyAppFilter = filter,
+        settingsLoaded = true,
+        isLocked = settings.appLockEnabled && !unlocked,
+        topCustomers = buildTopCustomers(countedWeek),
       )
     }.stateIn(
       scope = viewModelScope,
       started = SharingStarted.WhileSubscribed(5_000),
       initialValue = PayChimeUiState(),
     )
+
+  init {
+    // A payment is "new" when it has a higher id than anything seen so far and was recorded just
+    // now. The first list that loads only sets the baseline, so opening the app never replays an
+    // old payment, and sample data with past timestamps stays quiet.
+    viewModelScope.launch {
+      var baselineId: Long? = null
+      paymentRepository.payments.collect { list ->
+        val newest = list.maxByOrNull { it.id }
+        val seen = baselineId
+        if (seen == null) {
+          baselineId = newest?.id ?: 0L
+        } else if (newest != null && newest.id > seen) {
+          baselineId = newest.id
+          if (System.currentTimeMillis() - newest.timestampMillis < FRESH_PAYMENT_WINDOW_MS) {
+            _paymentEvents.tryEmit(newest)
+          }
+        }
+      }
+    }
+  }
+
+  fun onAppUnlocked() {
+    unlockedFlow.value = true
+  }
+
+  fun onAppStopped() {
+    backgroundedAtMillis = SystemClock.elapsedRealtime()
+  }
+
+  /** Locks the app again when it has been in the background for a while. */
+  fun onAppStarted() {
+    val left = backgroundedAtMillis
+    backgroundedAtMillis = 0L
+    if (left != 0L && SystemClock.elapsedRealtime() - left >= RELOCK_AFTER_MS) {
+      unlockedFlow.value = false
+    }
+  }
 
   fun refreshSystemStatus() {
     readinessFlow.value = SystemStatusHelper.checkReadiness(getApplication())
@@ -546,6 +631,66 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
     viewModelScope.launch { settingsRepository.setAnnounceApp(enabled) }
   }
 
+  fun setThankYouMessage(message: String) {
+    viewModelScope.launch { settingsRepository.setThankYouMessage(message) }
+  }
+
+  fun setBigPaymentThreshold(rupees: Long) {
+    viewModelScope.launch { settingsRepository.setBigPaymentThreshold(rupees) }
+  }
+
+  fun setAppLockEnabled(enabled: Boolean) {
+    // The merchant just proved who they are by being in the app, so turning the lock on does not
+    // lock them out of this session.
+    if (enabled) unlockedFlow.value = true
+    viewModelScope.launch { settingsRepository.setAppLockEnabled(enabled) }
+  }
+
+  fun notify(message: String) {
+    _toastEvents.tryEmit(message)
+  }
+
+  /** Writes the chosen period to a CSV file and emits it for sharing. */
+  fun exportCsv(period: ExportPeriod) {
+    viewModelScope.launch {
+      val now = System.currentTimeMillis()
+      val from =
+        when (period) {
+          ExportPeriod.TODAY -> CurrencyFormatter.startOfDay(now)
+          ExportPeriod.LAST_7_DAYS -> CurrencyFormatter.startOfDay(now, daysAgo = 6)
+          ExportPeriod.THIS_MONTH -> CurrencyFormatter.startOfMonth(now)
+          ExportPeriod.ALL_TIME -> 0L
+        }
+      val until = CurrencyFormatter.startOfDay(now, daysAgo = -1)
+      val includeDemo = uiState.value.countsDemoPayments
+      val rows =
+        withContext(Dispatchers.IO) {
+          paymentRepository.paymentsBetween(from, until).filter { includeDemo || !it.isSimulated }
+        }
+      if (rows.isEmpty()) {
+        _toastEvents.tryEmit("No payments in this period to export.")
+        return@launch
+      }
+      val uri =
+        runCatching {
+            withContext(Dispatchers.IO) {
+              val context = getApplication<Application>()
+              val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+              val stamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(now)
+              val file = File(dir, "paychime-${period.fileLabel}-$stamp.csv")
+              file.writeText(CsvExporter.build(rows), Charsets.UTF_8)
+              FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            }
+          }
+          .getOrNull()
+      if (uri == null) {
+        _toastEvents.tryEmit("Could not create the export file.")
+        return@launch
+      }
+      _exportEvents.tryEmit(ExportedFile(uri, rows.size))
+    }
+  }
+
   fun toggleMute() {
     val next = !uiState.value.settings.isMuted
     if (next) announcer.stop()
@@ -785,15 +930,40 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
           totalAmount = sum,
           count = items.size,
           percentage = ((sum / grandTotal) * 100.0).toFloat(),
-          colorHex = known?.brandColorHex ?: 0xFF0B7A5C,
+          colorHex = known?.brandColorHex ?: 0xFF1A73E8,
         )
       }
       .sortedByDescending { it.totalAmount }
   }
 
+  private fun buildTopCustomers(weekPayments: List<PaymentEntity>): List<TopCustomer> =
+    weekPayments
+      .filter { it.payerName.isNotBlank() && it.payerName !in GENERIC_PAYER_NAMES }
+      .groupBy { it.payerName.trim().lowercase() }
+      .map { (_, items) ->
+        TopCustomer(
+          name = items.first().payerName.trim(),
+          totalAmount = items.sumOf { it.amount },
+          count = items.size,
+        )
+      }
+      .sortedByDescending { it.totalAmount }
+      .take(5)
+
   override fun onCleared() {
     autoDemoJob?.cancel()
     rushBurstJob?.cancel()
     super.onCleared()
+  }
+
+  private companion object {
+    /** A payment recorded within this long counts as "just arrived". */
+    const val FRESH_PAYMENT_WINDOW_MS = 15_000L
+
+    /** How long the app can sit in the background before it asks to be unlocked again. */
+    const val RELOCK_AFTER_MS = 30_000L
+
+    /** Names the parser uses when a notification does not say who paid. */
+    val GENERIC_PAYER_NAMES = setOf("UPI Customer", "Bank UPI Credit")
   }
 }

@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import com.example.ui.components.TodayHeroCard
+import com.example.ui.components.QuickActionsRow
+import com.example.ui.components.QuickAction
+import com.example.ui.components.HomeHeader
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,7 +80,6 @@ import com.example.ui.PayChimeUiState
 import com.example.ui.components.AutoListenSetupCard
 import com.example.ui.components.PaymentListItem
 import com.example.ui.components.PaymentReceiptDialog
-import com.example.ui.components.SoundboxHardwareCard
 import com.example.ui.theme.JetBrainsMono
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -129,183 +133,37 @@ fun SoundboxHomeScreen(
       contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      // Top Store Header
+      // Greeting, store name and the help / mute buttons
       item(key = "header") {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          Box(
-            modifier =
-              Modifier
-                .size(46.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.primary),
-            contentAlignment = Alignment.Center,
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.Storefront,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.onPrimary,
-              modifier = Modifier.size(24.dp),
-            )
-          }
-
-          Column(modifier = Modifier.weight(1f)) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(4.dp),
-              modifier =
-                Modifier
-                  .clip(RoundedCornerShape(8.dp))
-                  .clickable { showEditStoreDialog = true }
-                  .padding(vertical = 2.dp, horizontal = 2.dp)
-                  .testTag("edit_store_name_button"),
-            ) {
-              Text(
-                text = uiState.settings.storeName,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-              Icon(
-                imageVector = Icons.Rounded.Edit,
-                contentDescription = stringResource(R.string.action_edit_store),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-              )
-            }
-
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              val isMuted = uiState.settings.isMuted
-              val autoActive = uiState.readiness.notificationAccessGranted && uiState.settings.autoListenEnabled
-              Surface(
-                shape = RoundedCornerShape(99.dp),
-                color =
-                  when {
-                    isMuted || !autoActive -> MaterialTheme.colorScheme.tertiaryContainer
-                    else -> MaterialTheme.colorScheme.primaryContainer
-                  },
-              ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                  Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = null,
-                    tint =
-                      when {
-                        isMuted || !autoActive -> MaterialTheme.colorScheme.onTertiaryContainer
-                        else -> MaterialTheme.colorScheme.onPrimaryContainer
-                      },
-                    modifier = Modifier.size(13.dp),
-                  )
-                  Text(
-                    text =
-                      when {
-                        isMuted -> stringResource(R.string.status_muted)
-                        autoActive -> stringResource(R.string.status_auto_listen_active)
-                        else -> stringResource(R.string.status_auto_listen_needed)
-                      },
-                    style = MaterialTheme.typography.labelSmall,
-                    color =
-                      when {
-                        isMuted || !autoActive -> MaterialTheme.colorScheme.onTertiaryContainer
-                        else -> MaterialTheme.colorScheme.onPrimaryContainer
-                      },
-                  )
-                }
-              }
-
-              Text(
-                text =
-                  if (setupComplete) {
-                    "${uiState.settings.merchantUpiId} • ${uiState.settings.language.displayName}"
-                  } else {
-                    uiState.settings.language.displayName
-                  },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
-          }
-
-          Surface(
-            onClick = onOpenGuide,
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 2.dp,
-            modifier = Modifier.minimumInteractiveComponentSize().testTag("open_guide_button"),
-          ) {
-            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-              Icon(
-                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                contentDescription = stringResource(R.string.action_open_guide),
-                tint = MaterialTheme.colorScheme.onSurface,
-              )
-            }
-          }
-
-          Surface(
-            onClick = onToggleMute,
-            shape = RoundedCornerShape(14.dp),
-            color =
-              if (uiState.settings.isMuted) {
-                MaterialTheme.colorScheme.tertiaryContainer
-              } else {
-                MaterialTheme.colorScheme.surface
-              },
-            tonalElevation = 2.dp,
-            modifier = Modifier.minimumInteractiveComponentSize().testTag("mute_toggle_button"),
-          ) {
-            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-              Icon(
-                imageVector =
-                  if (uiState.settings.isMuted) {
-                    Icons.AutoMirrored.Rounded.VolumeOff
-                  } else {
-                    Icons.AutoMirrored.Rounded.VolumeUp
-                  },
-                contentDescription =
-                  if (uiState.settings.isMuted) {
-                    stringResource(R.string.action_unmute)
-                  } else {
-                    stringResource(R.string.action_mute)
-                  },
-                tint =
-                  if (uiState.settings.isMuted) {
-                    MaterialTheme.colorScheme.onTertiaryContainer
-                  } else {
-                    MaterialTheme.colorScheme.primary
-                  },
-              )
-            }
-          }
-        }
+        HomeHeader(
+          storeName = uiState.settings.storeName,
+          subtitle =
+            if (setupComplete) {
+              "${uiState.settings.merchantUpiId} • ${uiState.settings.language.displayName}"
+            } else {
+              uiState.settings.language.displayName
+            },
+          isMuted = uiState.settings.isMuted,
+          onEditStore = { showEditStoreDialog = true },
+          onOpenGuide = onOpenGuide,
+          onToggleMute = onToggleMute,
+        )
       }
 
-      // Signature Hardware Soundbox Card
-      item(key = "soundbox_card") {
-        SoundboxHardwareCard(
-          lastPayment = uiState.lastPayment,
+      // Today's collection: the blue hero card
+      item(key = "hero_card") {
+        TodayHeroCard(
           todayTotal = uiState.todayTotal,
           todayCount = uiState.todayPayments.size,
+          yesterdayTotal = uiState.yesterdayTotal,
+          lastPayment = uiState.lastPayment,
           isMuted = uiState.settings.isMuted,
           isSpeaking = uiState.isSpeaking,
-          mediaVolumePercent = uiState.readiness.mediaVolumePercent,
-          onReplayClick = onReplayLast,
+          isListening =
+            uiState.readiness.notificationAccessGranted && uiState.settings.autoListenEnabled,
           goalProgress = uiState.goalProgress,
           dailyGoal = uiState.settings.dailyGoal,
-          onTotalClick = onAnnounceTotal,
+          onReplayClick = onReplayLast,
         )
       }
 
@@ -319,52 +177,18 @@ fun SoundboxHomeScreen(
         )
       }
 
-      // Quick Jump Bar: QR Collect, Analytics & Test Voice
+      // Round shortcuts: show QR, reports, replay the last payment, say today's total
       item(key = "quick_actions") {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          FilledTonalButton(
-            onClick = onOpenQrPay,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("quick_qr_button"),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.QrCode2,
-              contentDescription = null,
-              modifier = Modifier.size(18.dp),
+        val quickActions =
+          remember(onOpenQrPay, onOpenDashboard, onReplayLast, onAnnounceTotal) {
+            listOf(
+              QuickAction(Icons.Rounded.QrCode2, R.string.nav_qr_pay, "quick_qr_button", onOpenQrPay),
+              QuickAction(Icons.Rounded.AutoGraph, R.string.quick_reports, "quick_dashboard_button", onOpenDashboard),
+              QuickAction(Icons.Rounded.Replay, R.string.quick_replay, "quick_replay_button", onReplayLast),
+              QuickAction(Icons.Rounded.RecordVoiceOver, R.string.quick_say_total, "quick_total_button", onAnnounceTotal),
             )
-            Spacer(modifier = Modifier.size(5.dp))
-            Text(stringResource(R.string.nav_qr_pay), maxLines = 1, overflow = TextOverflow.Ellipsis)
           }
-          FilledTonalButton(
-            onClick = onOpenDashboard,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("quick_dashboard_button"),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.AutoGraph,
-              contentDescription = null,
-              modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.size(5.dp))
-            Text(stringResource(R.string.nav_dashboard), maxLines = 1, overflow = TextOverflow.Ellipsis)
-          }
-          if (setupComplete) {
-            FilledTonalButton(
-              onClick = onTestVoice,
-              shape = RoundedCornerShape(14.dp),
-              modifier = Modifier.minimumInteractiveComponentSize().testTag("counter_test_voice_button"),
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.RecordVoiceOver,
-                contentDescription = stringResource(R.string.action_test_voice),
-                modifier = Modifier.size(18.dp),
-              )
-            }
-          }
-        }
+        QuickActionsRow(actions = quickActions)
       }
 
       // Shop Setup Card (shown only until setup is complete)
@@ -662,6 +486,7 @@ fun SoundboxHomeScreen(
       } else {
         itemsIndexed(recentPreview, key = { _, item -> item.id }) { index, payment ->
           Surface(
+            modifier = Modifier.animateItem(),
             color = MaterialTheme.colorScheme.surface,
             shape =
               when {

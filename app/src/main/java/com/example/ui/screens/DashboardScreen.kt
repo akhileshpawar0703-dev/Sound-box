@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.ui.components.TopCustomersCard
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -299,6 +303,11 @@ fun DashboardScreen(
         }
       }
 
+      // Best payers this week
+      if (uiState.topCustomers.isNotEmpty()) {
+        item(key = "top_customers") { TopCustomersCard(customers = uiState.topCustomers) }
+      }
+
       // Hourly Collection Bar Visualization
       item(key = "hourly_chart") {
         ElevatedCard(
@@ -413,6 +422,9 @@ private fun WeeklyBars(days: List<DailyCollection>) {
   val maxVal = (days.maxOfOrNull { it.totalAmount } ?: 0.0).coerceAtLeast(1.0)
   val todayColor = MaterialTheme.colorScheme.primary
   val pastColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)
+  // Bars grow up from the baseline the first time the chart appears.
+  var appeared by remember { mutableStateOf(false) }
+  LaunchedEffect(Unit) { appeared = true }
 
   Row(
     modifier = Modifier.fillMaxWidth().height(150.dp).testTag("weekly_chart"),
@@ -420,7 +432,13 @@ private fun WeeklyBars(days: List<DailyCollection>) {
     verticalAlignment = Alignment.Bottom,
   ) {
     days.forEach { day ->
-      val fraction = (day.totalAmount / maxVal).toFloat().coerceIn(0.03f, 1f)
+      val targetFraction = (day.totalAmount / maxVal).toFloat().coerceIn(0.03f, 1f)
+      val fraction by
+        animateFloatAsState(
+          targetValue = if (appeared) targetFraction else 0.03f,
+          animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+          label = "weekly_bar_${day.label}",
+        )
       Column(
         modifier = Modifier.weight(1f),
         horizontalAlignment = Alignment.CenterHorizontally,

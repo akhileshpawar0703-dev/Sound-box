@@ -32,6 +32,17 @@ object CurrencyFormatter {
     return "$groupedRest,$lastThree"
   }
 
+  /** Midnight at the start of the month that [nowMillis] falls in. */
+  fun startOfMonth(nowMillis: Long): Long =
+    Calendar.getInstance().apply {
+      timeInMillis = nowMillis
+      set(Calendar.DAY_OF_MONTH, 1)
+      set(Calendar.HOUR_OF_DAY, 0)
+      set(Calendar.MINUTE, 0)
+      set(Calendar.SECOND, 0)
+      set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
   fun formatTime(timestampMillis: Long): String {
     val formatter = SimpleDateFormat("h:mm a", Locale.ENGLISH)
     return formatter.format(Date(timestampMillis))
@@ -171,20 +182,51 @@ object SpeechPhraseFormatter {
       ?.take(24)
       ?.takeIf { it.isNotEmpty() }
 
+  /**
+   * The closing line the merchant wants customers to hear, for example "Thank you, visit again".
+   * Control characters are dropped, it is cut to 80 characters and it always ends with a stop so the
+   * voice pauses properly.
+   */
+  fun cleanThankYou(raw: String?): String? {
+    val text =
+      raw
+        ?.filter { !it.isISOControl() }
+        ?.replace(Regex("\\s+"), " ")
+        ?.trim()
+        ?.take(80)
+        ?.trim()
+        .orEmpty()
+    if (text.isEmpty()) return null
+    return if (text.last() in ".!?।") text else "$text."
+  }
+
   fun formatAnnouncement(
     amount: Double,
     language: SoundboxLanguage,
     appName: String? = null,
+    bigPayment: Boolean = false,
+    thankYou: String? = null,
   ): String {
     val (rupees, paise) = splitAmount(amount)
     val app = cleanAppName(appName)
 
-    return if (language == SoundboxLanguage.EN) {
-      val where = if (app != null) " ${language.onApp(app)}" else ""
-      "Payment received$where. ${englishAmount(rupees, paise)}."
-    } else {
-      val where = if (app != null) "${language.onApp(app)} " else ""
-      "$where${localAmount(rupees, paise, language)} ${language.receivedSuffix}"
+    val core =
+      if (language == SoundboxLanguage.EN) {
+        val where = if (app != null) " ${language.onApp(app)}" else ""
+        "Payment received$where. ${englishAmount(rupees, paise)}."
+      } else {
+        val where = if (app != null) "${language.onApp(app)} " else ""
+        "$where${localAmount(rupees, paise, language)} ${language.receivedSuffix}"
+      }
+
+    val closing = cleanThankYou(thankYou)
+    return buildString {
+      if (bigPayment) append(language.bigPayment.trimEnd('.', '।')).append(". ")
+      append(core)
+      if (closing != null) {
+        if (!core.endsWith(".")) append('.')
+        append(' ').append(closing)
+      }
     }
   }
 

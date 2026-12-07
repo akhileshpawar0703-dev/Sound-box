@@ -16,6 +16,8 @@ enum class SoundboxLanguage(
   /** Word for "payments" that follows the count in the "today's total" announcement. */
   val paymentsWord: String,
   val noPaymentsToday: String,
+  /** Spoken before the amount when a payment reaches the merchant's big-payment limit. */
+  val bigPayment: String,
 ) {
   EN(
     code = "en",
@@ -28,6 +30,7 @@ enum class SoundboxLanguage(
     todayPrefix = "Today's collection is",
     paymentsWord = "payments",
     noPaymentsToday = "No payments yet today.",
+    bigPayment = "Big payment.",
   ),
   HI(
     code = "hi",
@@ -40,6 +43,7 @@ enum class SoundboxLanguage(
     todayPrefix = "आज कुल",
     paymentsWord = "भुगतान",
     noPaymentsToday = "आज अभी तक कोई भुगतान नहीं",
+    bigPayment = "बड़ा भुगतान",
   ),
   MR(
     code = "mr",
@@ -52,6 +56,7 @@ enum class SoundboxLanguage(
     todayPrefix = "आज एकूण",
     paymentsWord = "पेमेंट",
     noPaymentsToday = "आज अद्याप कोणतेही पेमेंट नाही",
+    bigPayment = "मोठे पेमेंट",
   ),
   TA(
     code = "ta",
@@ -64,6 +69,7 @@ enum class SoundboxLanguage(
     todayPrefix = "இன்று மொத்தம்",
     paymentsWord = "பரிவர்த்தனைகள்",
     noPaymentsToday = "இன்று இதுவரை பரிவர்த்தனைகள் இல்லை",
+    bigPayment = "பெரிய பரிவர்த்தனை",
   ),
   TE(
     code = "te",
@@ -76,6 +82,7 @@ enum class SoundboxLanguage(
     todayPrefix = "ఈరోజు మొత్తం",
     paymentsWord = "చెల్లింపులు",
     noPaymentsToday = "ఈరోజు ఇంకా చెల్లింపులు లేవు",
+    bigPayment = "పెద్ద చెల్లింపు",
   ),
   BN(
     code = "bn",
@@ -88,6 +95,7 @@ enum class SoundboxLanguage(
     todayPrefix = "আজ মোট",
     paymentsWord = "টি পেমেন্ট",
     noPaymentsToday = "আজ এখনও কোনো পেমেন্ট নেই",
+    bigPayment = "বড় পেমেন্ট",
   );
 
   fun toLocale(): Locale = Locale.forLanguageTag(localeTag)

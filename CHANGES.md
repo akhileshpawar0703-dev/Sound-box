@@ -20,6 +20,15 @@
 - **"App not installed" when updating.** The build workflow created a new signing key on every build, so each APK clashed with the one already on the phone. A fixed debug key (`debug.keystore.base64`) is now in the repo, so future APKs install over each other. Uninstall the old app once before installing the first new build.
 - **Notification access** now opens PayChime's own switch on Android 11 and newer, instead of the full list of apps.
 
+- **GPay-style redesign.** Clean light theme with a blue accent, white cards, round shortcut buttons and a blue "Today's collection" hero card that counts up, compares with yesterday and shows goal progress. Dark theme follows the phone. Navigation fades between screens and the tab icons spring when selected.
+- **Payment received moment.** When a payment arrives while the app is open, a full-screen card shows a tick that draws itself and the amount counting up. Big payments get a gold tick and confetti.
+- **Thank-you message.** An optional line (up to 80 characters) spoken after the amount, for example "Thank you, visit again".
+- **Big payment alert.** Choose a limit (500 to 10,000 rupees). Payments at or above it are announced as a big payment and celebrated on screen.
+- **App lock.** Optional fingerprint, face or phone PIN to open the app. Payment alerts keep working while it is locked, and it relocks after 30 seconds in the background.
+- **CSV export.** Share payments (today, last 7 days, this month or all time) as a CSV file for Excel or Google Sheets. Names that start with a formula character are neutralised so a payer name cannot run as a spreadsheet formula.
+- **Top customers.** The dashboard lists this week's biggest payers.
+- **Mute tile.** A Quick Settings tile mutes and unmutes the soundbox from the notification shade.
+
 - **Clearer notification-access setup.** On Android 13 and newer, an APK installed outside the Play Store has Notification access greyed out until "Allow restricted settings" is chosen once. Android enforces this rule and an app cannot turn it off, so PayChime now shows the three steps in the right order (try the switch first, then App info, then switch it on). The old hint listed App info first, but that menu only appears after the first blocked attempt. Installing from an app store that uses the session-based installer, such as Google Play, avoids the extra step.
 
 ## New features

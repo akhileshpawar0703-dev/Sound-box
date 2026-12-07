@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.ui.ExportPeriod
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.rounded.FileDownload
 import android.content.Intent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +61,14 @@ import com.example.ui.components.PaymentListItem
 import com.example.ui.components.PaymentReceiptDialog
 import com.example.ui.theme.JetBrainsMono
 
+private val ExportChoices =
+  listOf(
+    ExportPeriod.TODAY to R.string.export_today,
+    ExportPeriod.LAST_7_DAYS to R.string.export_last_7_days,
+    ExportPeriod.THIS_MONTH to R.string.export_this_month,
+    ExportPeriod.ALL_TIME to R.string.export_all_time,
+  )
+
 @Composable
 fun HistoryScreen(
   uiState: PayChimeUiState,
@@ -67,6 +79,7 @@ fun HistoryScreen(
   onClearHistory: () -> Unit,
   onBuildShareText: () -> String,
   modifier: Modifier = Modifier,
+  onExportCsv: (ExportPeriod) -> Unit = {},
 ) {
   val context = LocalContext.current
   var showClearDialog by remember { mutableStateOf(false) }
@@ -114,6 +127,34 @@ fun HistoryScreen(
                   contentDescription = stringResource(R.string.history_export_summary),
                   tint = MaterialTheme.colorScheme.primary,
                 )
+              }
+              Box {
+                var exportMenuOpen by remember { mutableStateOf(false) }
+                IconButton(
+                  onClick = { exportMenuOpen = true },
+                  modifier = Modifier.minimumInteractiveComponentSize().testTag("export_csv_button"),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.FileDownload,
+                    contentDescription = stringResource(R.string.history_export_csv),
+                    tint = MaterialTheme.colorScheme.primary,
+                  )
+                }
+                DropdownMenu(
+                  expanded = exportMenuOpen,
+                  onDismissRequest = { exportMenuOpen = false },
+                ) {
+                  ExportChoices.forEach { (period, labelRes) ->
+                    DropdownMenuItem(
+                      text = { Text(stringResource(labelRes)) },
+                      onClick = {
+                        exportMenuOpen = false
+                        onExportCsv(period)
+                      },
+                      modifier = Modifier.testTag("export_${period.fileLabel}"),
+                    )
+                  }
+                }
               }
               IconButton(
                 onClick = { showClearDialog = true },

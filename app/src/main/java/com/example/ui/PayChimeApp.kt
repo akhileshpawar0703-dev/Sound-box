@@ -1,8 +1,21 @@
 package com.example.ui
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.Intent
 import android.view.WindowManager
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,10 +34,12 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SpeakerPhone
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -35,9 +50,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -55,12 +73,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
+import com.example.security.AppLock
+import com.example.security.findFragmentActivity
+import com.example.ui.components.Celebration
+import com.example.ui.components.PaymentSuccessOverlay
+import com.example.ui.screens.LockScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.GuideScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.QrPayScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SoundboxHomeScreen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 object PayChimeRoutes {
@@ -119,9 +143,80 @@ private val navTabs =
     ),
   )
 
+/**
+ * Entry point. Shows nothing until the saved settings are read (so a locked app never flashes its
+ * screens), then either the lock screen or the app itself.
+ */
 @Composable
 fun PayChimeApp(viewModel: PayChimeViewModel) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val context = LocalContext.current
+
+  when {
+    !uiState.settingsLoaded ->
+      Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+
+    uiState.isLocked -> {
+      val activity = remember(context) { context.findFragmentActivity() }
+      val promptTitle = stringResource(R.string.lock_prompt_title)
+      val promptSubtitle = stringResource(R.string.lock_prompt_subtitle)
+      val unlock: () -> Unit = {
+        if (activity != null) {
+          AppLock.prompt(
+            activity = activity,
+            title = promptTitle,
+            subtitle = promptSubtitle,
+            onSuccess = viewModel::onAppUnlocked,
+          )
+        } else {
+          viewModel.onAppUnlocked()
+        }
+      }
+      LaunchedEffect(Unit) {
+        // With no screen lock set on the phone there is nothing to ask for, so never trap the user.
+        if (AppLock.isAvailable(context)) unlock() else viewModel.onAppUnlocked()
+      }
+      LockScreen(storeName = uiState.settings.storeName, onUnlockClick = unlock)
+    }
+
+    else -> PayChimeMain(viewModel = viewModel, uiState = uiState)
+  }
+}
+
+@Composable
+private fun RowScope.PayChimeNavItem(tab: NavTab, selected: Boolean, onClick: () -> Unit) {
+  val label = stringResource(tab.labelRes)
+  val iconScale by
+    animateFloatAsState(
+      targetValue = if (selected) 1.15f else 1f,
+      animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f),
+      label = "tab_icon_scale",
+    )
+  NavigationBarItem(
+    selected = selected,
+    onClick = onClick,
+    icon = {
+      Icon(
+        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+        contentDescription = label,
+        modifier = Modifier.scale(iconScale),
+      )
+    },
+    label = { Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    colors =
+      NavigationBarItemDefaults.colors(
+        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+      ),
+    modifier = Modifier.testTag(tab.testTag),
+  )
+}
+
+@Composable
+private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState) {
   val navController = rememberNavController()
   val navBackStackEntry by navController.currentBackStackEntryAsState()
   val currentDestination = navBackStackEntry?.destination
@@ -153,6 +248,35 @@ fun PayChimeApp(viewModel: PayChimeViewModel) {
     }
   }
 
+  var celebration by remember { mutableStateOf<Celebration?>(null) }
+  var celebrationVisible by remember { mutableStateOf(false) }
+  LaunchedEffect(viewModel) {
+    viewModel.paymentEvents.collect { payment ->
+      val isBig = viewModel.uiState.value.settings.isBigPayment(payment.amount)
+      celebration = Celebration(payment = payment, isBig = isBig)
+      celebrationVisible = true
+    }
+  }
+  LaunchedEffect(celebration) {
+    if (celebration != null) {
+      delay(3_200L)
+      celebrationVisible = false
+    }
+  }
+
+  LaunchedEffect(viewModel) {
+    viewModel.exportEvents.collect { file ->
+      val send =
+        Intent(Intent.ACTION_SEND).apply {
+          type = "text/csv"
+          putExtra(Intent.EXTRA_STREAM, file.uri)
+          clipData = ClipData.newRawUri("PayChime payments", file.uri)
+          addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+      runCatching { context.startActivity(Intent.createChooser(send, "Share payments CSV")) }
+    }
+  }
+
   LaunchedEffect(viewModel) {
     viewModel.toastEvents.collect { message ->
       snackbarHostState.currentSnackbarData?.dismiss()
@@ -181,28 +305,20 @@ fun PayChimeApp(viewModel: PayChimeViewModel) {
       snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
       bottomBar = {
         if (!useNavRail && showMainNavBar) {
-          NavigationBar {
-            navTabs.forEach { tab ->
-              val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-              val label = stringResource(tab.labelRes)
-              NavigationBarItem(
-                selected = selected,
-                onClick = { navigateToTab(tab.route) },
-                icon = {
-                  Icon(
-                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                    contentDescription = label,
-                  )
-                },
-                label = {
-                  Text(
-                    text = label,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                },
-                modifier = Modifier.testTag(tab.testTag),
-              )
+          Column {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+            NavigationBar(
+              containerColor = MaterialTheme.colorScheme.surface,
+              tonalElevation = 0.dp,
+            ) {
+              navTabs.forEach { tab ->
+                val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                PayChimeNavItem(
+                  tab = tab,
+                  selected = selected,
+                  onClick = { navigateToTab(tab.route) },
+                )
+              }
             }
           }
         }
@@ -234,6 +350,22 @@ fun PayChimeApp(viewModel: PayChimeViewModel) {
           NavHost(
             navController = navController,
             startDestination = PayChimeRoutes.SOUNDBOX,
+            enterTransition = {
+              if (targetState.destination.route == PayChimeRoutes.GUIDE) {
+                slideInHorizontally(tween(320)) { it / 3 } + fadeIn(tween(260))
+              } else {
+                fadeIn(tween(260, delayMillis = 60)) + slideInVertically(tween(320)) { it / 30 }
+              }
+            },
+            exitTransition = { fadeOut(tween(140)) },
+            popEnterTransition = { fadeIn(tween(240)) },
+            popExitTransition = {
+              if (initialState.destination.route == PayChimeRoutes.GUIDE) {
+                slideOutHorizontally(tween(280)) { it / 3 } + fadeOut(tween(220))
+              } else {
+                fadeOut(tween(140))
+              }
+            },
           ) {
             composable(PayChimeRoutes.SOUNDBOX) {
               SoundboxHomeScreen(
@@ -296,6 +428,7 @@ fun PayChimeApp(viewModel: PayChimeViewModel) {
                 onDeletePayment = viewModel::deletePayment,
                 onClearHistory = viewModel::clearHistory,
                 onBuildShareText = viewModel::buildDailySummaryShareText,
+                onExportCsv = viewModel::exportCsv,
               )
             }
 
@@ -320,6 +453,25 @@ fun PayChimeApp(viewModel: PayChimeViewModel) {
                 onDailyGoalSelected = viewModel::setDailyGoal,
                 onRepeatToggle = viewModel::setRepeatAnnouncement,
                 onAnnounceAppToggle = viewModel::setAnnounceApp,
+                onThankYouChanged = viewModel::setThankYouMessage,
+                onBigPaymentSelected = viewModel::setBigPaymentThreshold,
+                onAppLockToggle = { enable ->
+                  if (!enable) {
+                    viewModel.setAppLockEnabled(false)
+                  } else {
+                    val activity = context.findFragmentActivity()
+                    if (activity == null || !AppLock.isAvailable(activity)) {
+                      viewModel.notify(context.getString(R.string.settings_lock_unavailable))
+                    } else {
+                      AppLock.prompt(
+                        activity = activity,
+                        title = context.getString(R.string.lock_prompt_title),
+                        subtitle = context.getString(R.string.settings_lock_confirm),
+                        onSuccess = { viewModel.setAppLockEnabled(true) },
+                      )
+                    }
+                  }
+                },
               )
             }
 
@@ -334,5 +486,11 @@ fun PayChimeApp(viewModel: PayChimeViewModel) {
         }
       }
     }
+
+    PaymentSuccessOverlay(
+      visible = celebrationVisible,
+      celebration = celebration,
+      onDismiss = { celebrationVisible = false },
+    )
   }
 }

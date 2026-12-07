@@ -2,60 +2,69 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Primary Fintech Emerald Palette
-val EmeraldPrimaryLight = Color(0xFF0B7A5C)
-val OnEmeraldLight = Color(0xFFFFFFFF)
-val EmeraldContainerLight = Color(0xFFD0F2E6)
-val OnEmeraldContainerLight = Color(0xFF002117)
+// A clean, light, Google-Pay-style palette: white cards on a soft grey page, one blue accent and
+// green for money that has come in.
 
-val EmeraldPrimaryDark = Color(0xFF35D0A0)
-val OnEmeraldDark = Color(0xFF003828)
-val EmeraldContainerDark = Color(0xFF00513B)
-val OnEmeraldContainerDark = Color(0xFFA2F4D6)
+// Light
+val BluePrimaryLight = Color(0xFF1A73E8)
+val OnBluePrimaryLight = Color(0xFFFFFFFF)
+val BlueContainerLight = Color(0xFFE8F0FE)
+val OnBlueContainerLight = Color(0xFF174EA6)
 
-// Secondary Slate & Mint Accents
-val SlateSecondaryLight = Color(0xFF4A635B)
-val OnSlateSecondaryLight = Color(0xFFFFFFFF)
-val SlateContainerLight = Color(0xFFCCE8DD)
-val OnSlateContainerLight = Color(0xFF062018)
+val GreySecondaryLight = Color(0xFF5F6368)
+val OnGreySecondaryLight = Color(0xFFFFFFFF)
+val GreyContainerLight = Color(0xFFF1F3F4)
+val OnGreyContainerLight = Color(0xFF202124)
 
-val SlateSecondaryDark = Color(0xFFB1CCC2)
-val OnSlateSecondaryDark = Color(0xFF1D352E)
-val SlateContainerDark = Color(0xFF334B43)
-val OnSlateContainerDark = Color(0xFFCCE8DD)
+val AmberTertiaryLight = Color(0xFFB06000)
+val AmberContainerLight = Color(0xFFFEF7E0)
+val OnAmberContainerLight = Color(0xFF5C3B00)
 
-// Tertiary Warm Amber (Alerts / Demo badges)
-val AmberTertiaryLight = Color(0xFFB45309)
-val AmberContainerLight = Color(0xFFFEF3C7)
-val OnAmberContainerLight = Color(0xFF451A03)
+val ErrorLight = Color(0xFFD93025)
+val ErrorContainerLight = Color(0xFFFCE8E6)
 
-val AmberTertiaryDark = Color(0xFFFBBF24)
-val AmberContainerDark = Color(0xFF78350F)
-val OnAmberContainerDark = Color(0xFFFEF3C7)
-
-// Neutral Surfaces
-val LightBackground = Color(0xFFF1F5F6)
+val LightBackground = Color(0xFFF8F9FA)
 val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFE3ECEE)
-val LightOutline = Color(0xFFCBD7DA)
-val LightOnSurface = Color(0xFF10181B)
-val LightOnSurfaceVariant = Color(0xFF546469)
+val LightSurfaceVariant = Color(0xFFF1F3F4)
+val LightOutline = Color(0xFFDADCE0)
+val LightOnSurface = Color(0xFF202124)
+val LightOnSurfaceVariant = Color(0xFF5F6368)
 
-val DarkBackground = Color(0xFF0B1113)
-val DarkSurface = Color(0xFF131B1E)
-val DarkSurfaceVariant = Color(0xFF1D282C)
-val DarkOutline = Color(0xFF2B3A40)
-val DarkOnSurface = Color(0xFFE6EFF1)
-val DarkOnSurfaceVariant = Color(0xFF93A3A8)
+// Dark
+val BluePrimaryDark = Color(0xFF8AB4F8)
+val OnBluePrimaryDark = Color(0xFF062E6F)
+val BlueContainerDark = Color(0xFF1B3358)
+val OnBlueContainerDark = Color(0xFFD2E3FC)
 
-// Hardware Soundbox Signature Tokens
-val SoundboxChassisTop = Color(0xFF1E282C)
-val SoundboxChassisBottom = Color(0xFF12191C)
-val SoundboxChassisBorder = Color(0xFF33434A)
-val SoundboxLcdBg = Color(0xFFCDEE86)
-val SoundboxLcdBgDim = Color(0xFFB8DA72)
-val SoundboxLcdInk = Color(0xFF132009)
-val SoundboxGrilleBg = Color(0xFF243035)
-val SoundboxKnobBg = Color(0xFF2D3C42)
-val SoundboxLedActive = Color(0xFF16A34A)
-val SoundboxLedMuted = Color(0xFFD97706)
+val GreySecondaryDark = Color(0xFFBDC1C6)
+val OnGreySecondaryDark = Color(0xFF202124)
+val GreyContainerDark = Color(0xFF2A2B2D)
+val OnGreyContainerDark = Color(0xFFE8EAED)
+
+val AmberTertiaryDark = Color(0xFFFDD663)
+val AmberContainerDark = Color(0xFF4A3B00)
+val OnAmberContainerDark = Color(0xFFFEF7E0)
+
+val ErrorDark = Color(0xFFF28B82)
+val ErrorContainerDark = Color(0xFF601410)
+
+val DarkBackground = Color(0xFF131314)
+val DarkSurface = Color(0xFF1E1F20)
+val DarkSurfaceVariant = Color(0xFF2A2B2D)
+val DarkOutline = Color(0xFF3C4043)
+val DarkOnSurface = Color(0xFFE8EAED)
+val DarkOnSurfaceVariant = Color(0xFF9AA0A6)
+
+// Colours Material does not have a slot for.
+val ReceivedGreenLight = Color(0xFF188038)
+val ReceivedGreenContainerLight = Color(0xFFE6F4EA)
+val ReceivedGreenDark = Color(0xFF81C995)
+val ReceivedGreenContainerDark = Color(0xFF0F3B20)
+
+val HeroStartLight = Color(0xFF1967D2)
+val HeroEndLight = Color(0xFF174EA6)
+val HeroStartDark = Color(0xFF2B5CB8)
+val HeroEndDark = Color(0xFF16397A)
+
+val GoldLight = Color(0xFFF9AB00)
+val GoldDark = Color(0xFFFDD663)

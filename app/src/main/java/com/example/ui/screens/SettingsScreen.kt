@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.ShopToolsCard
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -91,6 +92,9 @@ fun SettingsScreen(
   onDailyGoalSelected: (Long) -> Unit = {},
   onRepeatToggle: (Boolean) -> Unit = {},
   onAnnounceAppToggle: (Boolean) -> Unit = {},
+  onThankYouChanged: (String) -> Unit = {},
+  onBigPaymentSelected: (Long) -> Unit = {},
+  onAppLockToggle: (Boolean) -> Unit = {},
 ) {
   val context = LocalContext.current
   var showEditStoreDialog by remember { mutableStateOf(false) }
@@ -314,6 +318,18 @@ fun SettingsScreen(
       }
 
       // Voice & Audio Settings Card
+      // Thank-you message, big-payment call-out and app lock
+      item(key = "shop_tools_card") {
+        ShopToolsCard(
+          thankYouMessage = uiState.settings.thankYouMessage,
+          bigPaymentThreshold = uiState.settings.bigPaymentThreshold,
+          appLockEnabled = uiState.settings.appLockEnabled,
+          onThankYouChanged = onThankYouChanged,
+          onBigPaymentSelected = onBigPaymentSelected,
+          onAppLockToggle = onAppLockToggle,
+        )
+      }
+
       item(key = "voice_audio_card") {
         ElevatedCard(
           shape = RoundedCornerShape(20.dp),

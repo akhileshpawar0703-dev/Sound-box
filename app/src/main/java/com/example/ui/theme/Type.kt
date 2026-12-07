@@ -25,12 +25,18 @@ val JetBrainsMono = FontFamily(
 
 val PayChimeTypography = Typography(
   displayLarge = TextStyle(
-    fontFamily = JetBrainsMono,
+    fontFamily = PlusJakartaSans,
     fontWeight = FontWeight.Bold,
-    fontSize = 44.sp,
-    lineHeight = 50.sp,
-    letterSpacing = (-1).sp,
+    fontSize = 40.sp,
+    lineHeight = 46.sp,
+    letterSpacing = (-0.5).sp,
     fontFeatureSettings = "tnum",
+  ),
+  headlineLarge = TextStyle(
+    fontFamily = PlusJakartaSans,
+    fontWeight = FontWeight.Bold,
+    fontSize = 28.sp,
+    lineHeight = 34.sp,
   ),
   headlineMedium = TextStyle(
     fontFamily = PlusJakartaSans,

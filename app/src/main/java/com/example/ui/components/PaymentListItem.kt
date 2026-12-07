@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,12 +29,47 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.PaymentEntity
 import com.example.domain.CurrencyFormatter
-import com.example.model.SupportedUpiApps
-import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.PayChimeColors
+import kotlin.math.abs
+
+/** A round contact-style avatar: the payer's initial on a soft colour picked from their name. */
+@Composable
+fun PayerAvatar(
+  name: String,
+  modifier: Modifier = Modifier,
+  size: Dp = 44.dp,
+  onDark: Boolean = false,
+) {
+  val dark = isSystemInDarkTheme()
+  val hue = (abs(name.lowercase().hashCode()) % 360).toFloat()
+  val background =
+    if (onDark) Color.White.copy(alpha = 0.2f) else Color.hsv(hue, 0.5f, if (dark) 0.8f else 0.92f).copy(alpha = 0.3f)
+  val ink =
+    when {
+      onDark -> Color.White
+      dark -> Color.hsv(hue, 0.35f, 0.95f)
+      else -> Color.hsv(hue, 0.7f, 0.5f)
+    }
+  val initial =
+    name.trim().firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "₹"
+
+  Box(
+    modifier = modifier.size(size).clip(CircleShape).background(background),
+    contentAlignment = Alignment.Center,
+  ) {
+    Text(
+      text = initial,
+      style = MaterialTheme.typography.titleMedium,
+      fontWeight = FontWeight.Bold,
+      color = ink,
+    )
+  }
+}
 
 @Composable
 fun PaymentListItem(
@@ -42,14 +78,6 @@ fun PaymentListItem(
   modifier: Modifier = Modifier,
   onItemClick: (() -> Unit)? = null,
 ) {
-  val appInfo = SupportedUpiApps.findById(payment.appId)
-  val badgeColor =
-    if (appInfo != null) {
-      Color(appInfo.brandColorHex)
-    } else {
-      MaterialTheme.colorScheme.primary
-    }
-
   val rowModifier =
     if (onItemClick != null) {
       modifier.fillMaxWidth().clickable(onClick = onItemClick).padding(vertical = 10.dp)
@@ -60,23 +88,9 @@ fun PaymentListItem(
   Row(
     modifier = rowModifier,
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    horizontalArrangement = Arrangement.spacedBy(14.dp),
   ) {
-    Box(
-      modifier =
-        Modifier
-          .size(42.dp)
-          .clip(CircleShape)
-          .background(badgeColor.copy(alpha = 0.14f)),
-      contentAlignment = Alignment.Center,
-    ) {
-      Text(
-        text = appInfo?.shortCode ?: payment.payerName.take(1).uppercase(),
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.Bold,
-        color = badgeColor,
-      )
-    }
+    PayerAvatar(name = payment.payerName)
 
     Column(
       modifier = Modifier.weight(1f),
@@ -92,6 +106,7 @@ fun PaymentListItem(
           color = MaterialTheme.colorScheme.onSurface,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f, fill = false),
         )
         if (payment.isSimulated) {
           Surface(
@@ -108,7 +123,7 @@ fun PaymentListItem(
         }
       }
       Text(
-        text = if (payment.upiHandle.isBlank()) payment.appName else "${payment.appName} • ${payment.upiHandle}",
+        text = "${payment.appName} • ${CurrencyFormatter.formatTime(payment.timestampMillis)}",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
@@ -116,20 +131,13 @@ fun PaymentListItem(
       )
     }
 
-    Column(horizontalAlignment = Alignment.End) {
-      Text(
-        text = "+${CurrencyFormatter.formatInr(payment.amount)}",
-        fontFamily = JetBrainsMono,
-        fontWeight = FontWeight.Bold,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary,
-      )
-      Text(
-        text = CurrencyFormatter.formatTime(payment.timestampMillis),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
+    Text(
+      text = "+${CurrencyFormatter.formatInr(payment.amount)}",
+      fontWeight = FontWeight.Bold,
+      style = MaterialTheme.typography.titleMedium,
+      color = PayChimeColors.current.received,
+      maxLines = 1,
+    )
 
     IconButton(
       onClick = onReplayClick,
