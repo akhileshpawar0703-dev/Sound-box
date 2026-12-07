@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.example.domain.RestrictedSettingsRules
 import com.example.model.SupportedUpiApps
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
@@ -117,6 +118,20 @@ object SystemStatusHelper {
     if (!launched) {
       openAppDetailsSettings(context)
     }
+  }
+
+  /** True when Android will probably grey out Notification access until "Allow restricted settings". */
+  fun isLikelyRestrictedInstall(context: Context): Boolean {
+    val installer: String? =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        runCatching {
+          context.packageManager.getInstallSourceInfo(context.packageName).installingPackage
+        }.getOrNull()
+      } else {
+        @Suppress("DEPRECATION")
+        runCatching { context.packageManager.getInstallerPackageName(context.packageName) }.getOrNull()
+      }
+    return RestrictedSettingsRules.isLikelyRestricted(Build.VERSION.SDK_INT, installer)
   }
 
   fun openAppDetailsSettings(context: Context) {

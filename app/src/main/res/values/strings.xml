@@ -133,9 +133,9 @@
     <string name="status_auto_listen_needed">Setup Auto-Listen</string>
     <string name="auto_setup_title">Turn On Automatic Voice Alerts</string>
     <string name="auto_setup_subtitle">Grant Notification Access so PayChime speaks automatically whenever anyone sends money to your phone via GPay, PhonePe, Paytm, BHIM, or Bank SMS.</string>
-    <string name="auto_setup_restricted_hint">If Notification Access is greyed out after installing the APK: tap App Info → ⋮ (top right) → Allow restricted settings, then enable PayChime.</string>
+    <string name="auto_setup_restricted_hint">If Notification Access is greyed out or says “Restricted setting”, tap App Info below, then ⋮ (top right) → Allow restricted settings, and try again.</string>
     <string name="action_enable_notif_access">Enable Notification Access</string>
-    <string name="action_open_app_info">App Info (Restricted Settings)</string>
+    <string name="action_open_app_info">Open App Info</string>
     <string name="action_allow_bg_notif">Allow Background Status</string>
     <string name="action_battery_settings">Battery Settings</string>
     <string name="settings_auto_section">Automatic UPI Detection</string>
@@ -163,4 +163,10 @@
     <string name="dashboard_reset_confirm_body">Sample and demo payments will be deleted. Real payments stay in your ledger.</string>
     <string name="qr_needs_upi_title">Add your UPI ID</string>
     <string name="qr_needs_upi_body">Tap here to enter the UPI ID where you receive money. Your QR code appears once it’s saved.</string>
+
+    <!-- Added: guided steps for Android's restricted-settings rule (apps installed outside Play Store) -->
+    <string name="auto_setup_why_restricted">Android blocks this switch for apps installed outside the Play Store. It is a safety rule that PayChime cannot turn off, and you only do this once.</string>
+    <string name="auto_setup_step_1">Tap “Enable Notification Access” and try to switch PayChime on. If Android says “Restricted setting”, tap OK.</string>
+    <string name="auto_setup_step_2">Tap “Open App Info”, then ⋮ (top right) → “Allow restricted settings”. Confirm with your PIN or fingerprint if asked. No ⋮? Press and hold the PayChime icon on your home screen → App info.</string>
+    <string name="auto_setup_step_3">Come back here, tap “Enable Notification Access” again and switch PayChime on.</string>
 </resources>

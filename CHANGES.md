@@ -20,6 +20,8 @@
 - **"App not installed" when updating.** The build workflow created a new signing key on every build, so each APK clashed with the one already on the phone. A fixed debug key (`debug.keystore.base64`) is now in the repo, so future APKs install over each other. Uninstall the old app once before installing the first new build.
 - **Notification access** now opens PayChime's own switch on Android 11 and newer, instead of the full list of apps.
 
+- **Clearer notification-access setup.** On Android 13 and newer, an APK installed outside the Play Store has Notification access greyed out until "Allow restricted settings" is chosen once. Android enforces this rule and an app cannot turn it off, so PayChime now shows the three steps in the right order (try the switch first, then App info, then switch it on). The old hint listed App info first, but that menu only appears after the first blocked attempt. Installing from an app store that uses the session-based installer, such as Google Play, avoids the extra step.
+
 ## New features
 - **Say today's total**: a second key on the soundbox card speaks today's collection and payment count in the chosen language.
 - **Daily goal**: pick a target in Settings; progress shows as a segment meter on the soundbox display and in the shared daily report.

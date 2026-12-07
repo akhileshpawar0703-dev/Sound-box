@@ -4,7 +4,9 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -27,11 +30,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.service.SystemStatusHelper
@@ -61,6 +66,9 @@ fun AutoListenSetupCard(
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
   if (!needsNotifAccess && !needsPostNotif) return
+
+  // Installed outside an app store on Android 13 or newer: Android adds a one-time extra step.
+  val likelyRestricted = remember { SystemStatusHelper.isLikelyRestrictedInstall(context) }
 
   ElevatedCard(
     modifier = modifier.fillMaxWidth(),
@@ -107,11 +115,25 @@ fun AutoListenSetupCard(
       )
 
       if (needsNotifAccess) {
-        Text(
-          text = stringResource(R.string.auto_setup_restricted_hint),
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
-        )
+        if (likelyRestricted) {
+          // Android blocks this switch for apps installed outside the Play Store, and the order of
+          // the steps matters: the "Allow restricted settings" menu only appears after the first
+          // blocked attempt.
+          Text(
+            text = stringResource(R.string.auto_setup_why_restricted),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.9f),
+          )
+          SetupStep(1, stringResource(R.string.auto_setup_step_1))
+          SetupStep(2, stringResource(R.string.auto_setup_step_2))
+          SetupStep(3, stringResource(R.string.auto_setup_step_3))
+        } else {
+          Text(
+            text = stringResource(R.string.auto_setup_restricted_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
+          )
+        }
 
         FlowRow(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -152,5 +174,34 @@ fun AutoListenSetupCard(
         }
       }
     }
+  }
+}
+
+@Composable
+private fun SetupStep(number: Int, text: String) {
+  Row(
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+    verticalAlignment = Alignment.Top,
+  ) {
+    Box(
+      contentAlignment = Alignment.Center,
+      modifier =
+        Modifier
+          .size(22.dp)
+          .background(MaterialTheme.colorScheme.onTertiaryContainer, CircleShape),
+    ) {
+      Text(
+        text = number.toString(),
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+      )
+    }
+    Text(
+      text = text,
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onTertiaryContainer,
+      modifier = Modifier.weight(1f),
+    )
   }
 }
