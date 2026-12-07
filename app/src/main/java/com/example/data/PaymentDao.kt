@@ -37,6 +37,12 @@ interface PaymentDao {
   )
   suspend fun getBetween(fromMillis: Long, toMillis: Long): List<PaymentEntity>
 
+  @Query(
+    "SELECT * FROM payments WHERE isSimulated = 0 OR :includeDemo = 1 " +
+      "ORDER BY timestampMillis DESC LIMIT 1",
+  )
+  suspend fun getLatest(includeDemo: Boolean): PaymentEntity?
+
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertPayment(payment: PaymentEntity): Long
 

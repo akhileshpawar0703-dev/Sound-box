@@ -69,3 +69,10 @@
 - **Demo mode and account.** Creating the shop account (shop name and a real UPI ID) hides every demo control and removes leftover sample payments. They return only after "Delete account and erase all data".
 - Version is now 1.2.0, and the build number counts up with every build.
 - Tests: `KhataRulesTest` and `VoiceStyleTest` (23 more; 64 in total on the offline suite).
+
+## Home-screen widget
+- Long-press the home screen, choose Widgets, and add **PayChime today** (4x2, resizable). It shows the shop name, today's total and payment count, and the udhar baaki.
+- Three buttons work without opening the app: **Replay** the last payment, **Say total**, and **Mute / Unmute**. Tapping anywhere else opens PayChime.
+- It updates by itself when a payment arrives, when udhar changes, when settings change, at midnight and every 30 minutes.
+- Privacy: because a widget sits where anyone can see it, amounts show as "₹ ••••" whenever "Hide amounts" or "App lock" is on. It reads only the databases on the phone and needs no internet.
+- Tests: `WidgetRulesTest` (4 more; 68 in the offline suite).

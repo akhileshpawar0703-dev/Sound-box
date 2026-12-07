@@ -260,4 +260,16 @@
     <string name="hero_peek_amounts">Show or hide amounts</string>
     <string name="settings_open_profile_subtitle">Photo, owner, phone, UPI ID and privacy</string>
     <string name="action_back">Back</string>
+    <!-- Home-screen widget -->
+    <string name="widget_label">PayChime today</string>
+    <string name="widget_description">Today\u2019s collection, udhar baaki, and buttons to replay, say the total and mute.</string>
+    <string name="widget_replay">Replay</string>
+    <string name="widget_say_total">Say total</string>
+    <string name="widget_mute">Mute</string>
+    <string name="widget_unmute">Unmute</string>
+    <string name="widget_muted">Muted</string>
+    <string name="widget_preview_shop">Sharma General Store</string>
+    <string name="widget_preview_total">\u20b912,450</string>
+    <string name="widget_preview_count">18 payments today</string>
+    <string name="widget_preview_udhar">Udhar baaki \u20b94,200 \u00b7 3 customers</string>
 </resources>

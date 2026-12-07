@@ -17,6 +17,9 @@ class PaymentRepository(private val paymentDao: PaymentDao) {
   suspend fun paymentsBetween(fromMillis: Long, toMillis: Long): List<PaymentEntity> =
     paymentDao.getBetween(fromMillis, toMillis)
 
+  /** The newest payment, for replaying it; demo payments only count when [includeDemo] is true. */
+  suspend fun latestPayment(includeDemo: Boolean): PaymentEntity? = paymentDao.getLatest(includeDemo)
+
   suspend fun recordPayment(payment: PaymentEntity): Long = paymentDao.insertPayment(payment)
 
   suspend fun deletePayment(id: Long) = paymentDao.deleteById(id)

@@ -14,11 +14,15 @@ import com.example.domain.PaymentDeduplicator
 import com.example.model.SupportedUpiApps
 import com.example.service.SoundboxForegroundService
 import com.example.service.SystemStatusHelper
+import com.example.widget.PayChimeWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class PayChimeApplication : Application() {
@@ -46,6 +50,21 @@ class PayChimeApplication : Application() {
         settingsLoaded = true
         syncBackgroundServiceState(settings)
       }
+    }
+
+    // Keep the home-screen widget in step with payments, udhar and the settings it shows.
+    applicationScope.launch {
+      combine(
+          settingsRepository.settings
+            .map { listOf(it.storeName, it.isMuted, it.hideAmounts, it.appLockEnabled, it.isSetupComplete) }
+            .distinctUntilChanged(),
+          paymentRepository.allTotal,
+          paymentRepository.allCount,
+          khataRepository.customers,
+          khataRepository.entries,
+        ) { _, _, _, _, _ ->
+        }
+        .collect { PayChimeWidget.refreshAll(this@PayChimeApplication) }
     }
   }
 
