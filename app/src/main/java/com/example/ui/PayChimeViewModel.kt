@@ -14,10 +14,14 @@ import com.example.domain.CsvExporter
 import com.example.domain.CurrencyFormatter
 import com.example.domain.ProfileRules
 import com.example.domain.UpiIdRules
+import com.example.model.AnnounceStyle
+import com.example.model.ChimeStyle
 import com.example.model.ShopCategory
 import com.example.model.SoundboxLanguage
 import com.example.model.SpeechSpeed
 import com.example.model.SupportedUpiApps
+import com.example.model.VoiceOption
+import com.example.model.VoiceTone
 import com.example.model.VolumeLevel
 import com.example.service.InstalledUpiApp
 import com.example.service.SystemReadinessStatus
@@ -45,6 +49,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.isActive
@@ -132,6 +138,8 @@ data class PayChimeUiState(
   val settingsLoaded: Boolean = false,
   val isLocked: Boolean = false,
   val topCustomers: List<TopCustomer> = emptyList(),
+  /** Offline voices installed on the phone for the current language. */
+  val voiceOptions: List<VoiceOption> = emptyList(),
 ) {
   val lastPayment: PaymentEntity?
     get() = payments.firstOrNull()
@@ -261,6 +269,16 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
       LedgerTotals(allTotal, allCount, liveTotal, liveCount)
     }
 
+  // The offline voices installed for the chosen language, read again when the language changes.
+  private val voiceOptionsFlow: Flow<List<VoiceOption>> =
+    combine(
+        settingsRepository.settings.map { it.language }.distinctUntilChanged(),
+        announcer.ttsReady,
+      ) { language, ready ->
+        if (ready) announcer.availableVoices(language) else emptyList()
+      }
+      .flowOn(Dispatchers.Default)
+
   val uiState: StateFlow<PayChimeUiState> =
     combine(
       settingsRepository.settings,
@@ -277,6 +295,7 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
       weekPaymentsFlow,
       ledgerTotalsFlow,
       unlockedFlow,
+      voiceOptionsFlow,
     ) { values ->
       val settings = values[0] as SoundboxSettings
       @Suppress("UNCHECKED_CAST")
@@ -294,6 +313,8 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
       val weekPayments = values[11] as List<PaymentEntity>
       val ledger = values[12] as LedgerTotals
       val unlocked = values[13] as Boolean
+      @Suppress("UNCHECKED_CAST")
+      val voiceOptions = values[14] as List<VoiceOption>
 
       val now = System.currentTimeMillis()
       val includeDemo = !settings.isSetupComplete
@@ -335,6 +356,7 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
         settingsLoaded = true,
         isLocked = settings.appLockEnabled && !unlocked,
         topCustomers = buildTopCustomers(countedWeek),
+        voiceOptions = voiceOptions,
       )
     }.stateIn(
       scope = viewModelScope,
@@ -362,6 +384,29 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
       }
     }
   }
+
+  init {
+    // Demo mode ends when the shop account is created and only comes back when the account is
+    // deleted. Sample payments left over from before are removed the moment the account exists.
+    viewModelScope.launch {
+      settingsRepository.settings
+        .map { it.isSetupComplete }
+        .distinctUntilChanged()
+        .collect { accountExists ->
+          if (accountExists) {
+            toggleAutoDemo(false)
+            rushBurstJob?.cancel()
+            if (historyFilterFlow.value == "demo" || historyFilterFlow.value == "live") {
+              historyFilterFlow.value = "all"
+            }
+            paymentRepository.clearSimulatedPayments()
+          }
+        }
+    }
+  }
+
+  /** Sample payments and the counter simulator exist only before the shop account is created. */
+  private fun demoAllowed(): Boolean = !uiState.value.settings.isSetupComplete
 
   fun onAppUnlocked() {
     unlockedFlow.value = true
@@ -419,6 +464,7 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
   }
 
   fun simulatePayment() {
+    if (!demoAllowed()) return
     val parsed = amountInputFlow.value.toDoubleOrNull()
     val rounded = parsed?.let { ((it * 100.0).roundToLong()) / 100.0 }
     if (rounded == null || rounded < 1.0 || rounded > 100_000.0) {
@@ -485,6 +531,7 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
     customPayer: String? = null,
     customAppName: String? = null,
   ) {
+    if (isSimulated && !demoAllowed()) return
     val targetApp =
       when (appId) {
         "random" -> SupportedUpiApps.knownApps.take(5).random()
@@ -510,20 +557,21 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
           timestampMillis = System.currentTimeMillis(),
         ),
       )
-      announceIfUnmuted(amount, targetApp?.displayName)
+      announceIfUnmuted(amount, targetApp?.displayName, payer)
     }
   }
 
-  private fun announceIfUnmuted(amount: Double, appName: String? = null) {
+  private fun announceIfUnmuted(amount: Double, appName: String? = null, payerName: String? = null) {
     val s = uiState.value.settings
     if (!s.isMuted) {
-      announcer.announcePayment(amount, s, appName)
+      announcer.announcePayment(amount, s, appName, payerName)
     } else {
       _toastEvents.tryEmit("Payment saved (Soundbox is muted).")
     }
   }
 
   fun loadSampleShopDay() {
+    if (!demoAllowed()) return
     viewModelScope.launch {
       val now = System.currentTimeMillis()
       val cal = Calendar.getInstance().apply { timeInMillis = now }
@@ -572,6 +620,7 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
   }
 
   fun runRushHourBurst() {
+    if (!demoAllowed()) return
     rushBurstJob?.cancel()
     rushBurstJob =
       viewModelScope.launch {
@@ -600,7 +649,12 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
       _toastEvents.tryEmit("Unmute soundbox to replay voice alerts.")
       return
     }
-    announcer.announcePayment(payment.amount, s, SupportedUpiApps.findById(payment.appId)?.displayName)
+    announcer.announcePayment(
+      payment.amount,
+      s,
+      SupportedUpiApps.findById(payment.appId)?.displayName,
+      payment.payerName,
+    )
   }
 
   fun testVoice() {
@@ -609,7 +663,34 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
       _toastEvents.tryEmit("Soundbox is muted. Unmute to test voice.")
       return
     }
-    announcer.announcePayment(125.0, s, "Google Pay")
+    announcer.announcePayment(125.0, s, "Google Pay", "Rahul Sharma")
+  }
+
+  /** Plays a sample with the voice, tone and style being tried, without saving them. */
+  fun previewVoice(voiceName: String) {
+    val s = uiState.value.settings
+    announcer.announcePayment(125.0, s.copy(voiceName = voiceName, isMuted = false), "Google Pay", "Rahul Sharma")
+  }
+
+  fun previewChime(style: ChimeStyle) {
+    announcer.previewChime(style, uiState.value.settings.volumeLevel)
+  }
+
+  fun setVoiceName(voiceName: String) {
+    val language = uiState.value.settings.language
+    viewModelScope.launch { settingsRepository.setVoiceName(language, voiceName) }
+  }
+
+  fun setVoiceTone(tone: VoiceTone) {
+    viewModelScope.launch { settingsRepository.setVoiceTone(tone) }
+  }
+
+  fun setAnnounceStyle(style: AnnounceStyle) {
+    viewModelScope.launch { settingsRepository.setAnnounceStyle(style) }
+  }
+
+  fun setChimeStyle(style: ChimeStyle) {
+    viewModelScope.launch { settingsRepository.setChimeStyle(style) }
   }
 
   /** Speaks today's total, like the "total" key on a shop soundbox. */
@@ -704,9 +785,10 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
         File(context.cacheDir, "qr").deleteRecursively()
       }
       paymentRepository.clearAllPayments()
+      app.khataRepository.clearAll()
       settingsRepository.clearAll()
       unlockedFlow.value = true
-      _toastEvents.tryEmit("All PayChime data on this phone was erased.")
+      _toastEvents.tryEmit("Account deleted. All PayChime data on this phone was erased.")
     }
   }
 
@@ -790,16 +872,7 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
       settingsRepository.updateStoreName(storeName)
       settingsRepository.updateMerchantUpiId(cleanUpi)
       settingsRepository.setSetupComplete(true)
-      _toastEvents.tryEmit("Shop setup complete! Demo controls hidden on Soundbox.")
-    }
-  }
-
-  fun setSetupComplete(completed: Boolean) {
-    if (completed) {
-      toggleAutoDemo(false)
-    }
-    viewModelScope.launch {
-      settingsRepository.setSetupComplete(completed)
+      _toastEvents.tryEmit("Account created. Demo features are hidden until you delete the account.")
     }
   }
 
@@ -855,9 +928,10 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
   }
 
   fun toggleAutoDemo(enabled: Boolean) {
-    autoDemoFlow.value = enabled
+    val allowed = enabled && demoAllowed()
+    autoDemoFlow.value = allowed
     autoDemoJob?.cancel()
-    if (enabled) {
+    if (allowed) {
       autoDemoJob =
         viewModelScope.launch {
           while (isActive) {

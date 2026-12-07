@@ -108,6 +108,7 @@ fun ProfileScreen(
   onHideAmountsToggle: (Boolean) -> Unit,
   onEraseAllData: () -> Unit,
   modifier: Modifier = Modifier,
+  onOpenAbout: () -> Unit = {},
 ) {
   val context = LocalContext.current
   val settings = uiState.settings
@@ -457,13 +458,17 @@ fun ProfileScreen(
       }
 
       item(key = "profile_version") {
-        Text(
-          text = stringResource(R.string.profile_version, BuildConfig.VERSION_NAME),
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          textAlign = TextAlign.Center,
-          modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-        )
+        TextButton(
+          onClick = onOpenAbout,
+          modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("profile_about_button"),
+        ) {
+          Text(
+            text = stringResource(R.string.profile_version, BuildConfig.VERSION_NAME) + "  ·  App details",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center,
+          )
+        }
       }
     }
   }

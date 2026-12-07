@@ -15,9 +15,14 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import com.example.data.SoundboxSettings
 import com.example.domain.SpeechPhraseFormatter
+import com.example.model.AnnounceStyle
+import com.example.model.ChimeStyle
 import com.example.model.SoundboxLanguage
+import com.example.model.VoiceOption
+import com.example.model.VoiceTone
 import com.example.model.VolumeLevel
 import java.util.Locale
 import java.util.UUID
@@ -49,6 +54,10 @@ class SoundboxAnnouncer(private val context: Context) {
     val speechRate: Float,
     val chimeEnabled: Boolean,
     val repeat: Boolean,
+    /** The installed voice to use, or empty for the phone's default for [language]. */
+    val voiceName: String = "",
+    val pitch: Float = 1.0f,
+    val chimeStyle: ChimeStyle = ChimeStyle.BELL,
   )
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -163,27 +172,46 @@ class SoundboxAnnouncer(private val context: Context) {
     appName: String? = null,
     bigPayment: Boolean = false,
     thankYou: String? = null,
+    style: AnnounceStyle = AnnounceStyle.STANDARD,
+    payerName: String? = null,
+    voiceName: String = "",
+    tone: VoiceTone = VoiceTone.STANDARD,
+    chimeStyle: ChimeStyle = ChimeStyle.BELL,
   ) {
     if (vibrateEnabled) {
       triggerHapticPulse()
     }
     queue.trySend(
       AnnouncementRequest(
-        phrase = SpeechPhraseFormatter.formatAnnouncement(amount, language, appName, bigPayment, thankYou),
+        phrase =
+          SpeechPhraseFormatter.formatAnnouncement(
+            amount, language, appName, bigPayment, thankYou, style, payerName,
+          ),
         // The thank-you line is written in the merchant's own language, so the English fallback
         // leaves it out rather than have an English voice mangle it.
-        fallbackPhrase = SpeechPhraseFormatter.formatAnnouncement(amount, SoundboxLanguage.EN, appName, bigPayment),
+        fallbackPhrase =
+          SpeechPhraseFormatter.formatAnnouncement(
+            amount, SoundboxLanguage.EN, appName, bigPayment, null, style, payerName,
+          ),
         language = language,
         volume = volume,
         speechRate = speechRate,
         chimeEnabled = chimeEnabled,
         repeat = repeat,
+        voiceName = voiceName,
+        pitch = tone.pitch,
+        chimeStyle = chimeStyle,
       ),
     )
   }
 
   /** Announces a payment using the merchant's saved voice settings. */
-  fun announcePayment(amount: Double, settings: SoundboxSettings, appName: String? = null) {
+  fun announcePayment(
+    amount: Double,
+    settings: SoundboxSettings,
+    appName: String? = null,
+    payerName: String? = null,
+  ) {
     announcePayment(
       amount = amount,
       language = settings.language,
@@ -192,10 +220,46 @@ class SoundboxAnnouncer(private val context: Context) {
       chimeEnabled = settings.chimeEnabled,
       vibrateEnabled = settings.vibrateEnabled,
       repeat = settings.repeatAnnouncement,
-      appName = if (settings.announceApp) appName else null,
+      appName = if (settings.announceApp || settings.announceStyle == AnnounceStyle.DETAILED) appName else null,
       bigPayment = settings.isBigPayment(amount),
       thankYou = settings.thankYouMessage.takeIf { it.isNotBlank() },
+      style = settings.announceStyle,
+      payerName = payerName,
+      voiceName = settings.voiceName,
+      tone = settings.voiceTone,
+      chimeStyle = settings.chimeStyle,
     )
+  }
+
+  /** Plays only the payment sound, so the merchant can hear a chime style before choosing it. */
+  fun previewChime(style: ChimeStyle, volume: VolumeLevel) {
+    scope.launch { playChimeBell(volume.gain, style) }
+  }
+
+  /**
+   * The voices installed on the phone for [language] that work with no internet. Voices that must
+   * be downloaded first, or that stream from the internet, are left out.
+   */
+  fun availableVoices(language: SoundboxLanguage): List<VoiceOption> {
+    val engine = tts ?: return emptyList()
+    val languageCode = language.toLocale().language
+    val voices = runCatching { engine.voices }.getOrNull().orEmpty()
+    val usable =
+      voices
+        .filter { voice ->
+          voice.locale.language == languageCode &&
+            !voice.isNetworkConnectionRequired &&
+            voice.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
+        }
+        .sortedWith(compareByDescending<Voice> { it.quality }.thenBy { it.name })
+    return usable.mapIndexed { index, voice ->
+      val region = voice.locale.getDisplayCountry(Locale.ENGLISH)
+      val hd = if (voice.quality >= Voice.QUALITY_HIGH) " · HD" else ""
+      VoiceOption(
+        name = voice.name,
+        label = "Voice ${index + 1}" + (if (region.isNotBlank()) " · $region" else "") + hd,
+      )
+    }
   }
 
   /** Speaks today's collection and payment count, like the "total" key on a soundbox. */
@@ -209,6 +273,8 @@ class SoundboxAnnouncer(private val context: Context) {
         speechRate = settings.speechSpeed.rate,
         chimeEnabled = false,
         repeat = false,
+        voiceName = settings.voiceName,
+        pitch = settings.voiceTone.pitch,
       ),
     )
   }
@@ -220,7 +286,7 @@ class SoundboxAnnouncer(private val context: Context) {
     _isSpeaking.value = true
     try {
       if (request.chimeEnabled) {
-        playChimeBell(request.volume.gain)
+        playChimeBell(request.volume.gain, request.chimeStyle)
         delay(80)
       }
       if (cancelled()) return
@@ -292,7 +358,9 @@ class SoundboxAnnouncer(private val context: Context) {
     val speechRate = request.speechRate
 
     val targetLocale = request.language.toLocale()
-    val voiceInstalled = engine.isLanguageAvailable(targetLocale) >= TextToSpeech.LANG_AVAILABLE
+    val pickedVoice = findVoice(engine, request.voiceName, targetLocale)
+    val voiceInstalled =
+      pickedVoice != null || engine.isLanguageAvailable(targetLocale) >= TextToSpeech.LANG_AVAILABLE
     // An English voice cannot read Hindi or Tamil script; it stays silent or spells it out.
     // If the chosen voice is missing, speak the English wording instead.
     val text = if (voiceInstalled) request.phrase else request.fallbackPhrase
@@ -304,8 +372,13 @@ class SoundboxAnnouncer(private val context: Context) {
         else -> Locale.ENGLISH
       }
 
-    engine.language = chosenLocale
+    if (pickedVoice != null) {
+      engine.voice = pickedVoice
+    } else {
+      engine.language = chosenLocale
+    }
     engine.setSpeechRate(speechRate.coerceIn(0.6f, 1.5f))
+    engine.setPitch(request.pitch.coerceIn(0.5f, 2.0f))
 
     val params =
       Bundle().apply {
@@ -326,31 +399,43 @@ class SoundboxAnnouncer(private val context: Context) {
     }
   }
 
-  private suspend fun playChimeBell(gain: Float) {
+  /** The voice the merchant picked, if it is still installed, offline and for this language. */
+  private fun findVoice(engine: TextToSpeech, name: String, locale: Locale): Voice? {
+    if (name.isBlank()) return null
+    return runCatching {
+        engine.voices?.firstOrNull {
+          it.name == name && it.locale.language == locale.language && !it.isNetworkConnectionRequired
+        }
+      }
+      .getOrNull()
+  }
+
+  private suspend fun playChimeBell(gain: Float, style: ChimeStyle) {
     var track: AudioTrack? = null
     try {
       val sampleRate = 22050
-      val noteDurationMs = 150
-      val samplesPerNote = (sampleRate * noteDurationMs) / 1000
-      val totalSamples = samplesPerNote * 2
-      val pcm = ShortArray(totalSamples)
+      val noteSamples = style.notes.map { (sampleRate * it.millis) / 1000 }
+      val pcm = ShortArray(noteSamples.sum())
 
-      // Crisp merchant two-tone chime: E5 (659.25 Hz) -> A5 (880.0 Hz)
-      val freqs = doubleArrayOf(659.25, 880.0)
-      for (noteIdx in 0..1) {
-        val freq = freqs[noteIdx]
-        val offset = noteIdx * samplesPerNote
-        for (i in 0 until samplesPerNote) {
-          val t = i.toDouble() / sampleRate
-          val attack = (i / (sampleRate * 0.008)).coerceAtMost(1.0)
-          val decay = exp(-12.0 * t)
-          val sample = sin(2.0 * PI * freq * t) * attack * decay * 0.45 * gain
-          pcm[offset + i] =
-            (sample * Short.MAX_VALUE)
-              .toInt()
-              .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-              .toShort()
+      var offset = 0
+      style.notes.forEachIndexed { index, note ->
+        val count = noteSamples[index]
+        if (note.frequencyHz > 0.0) {
+          for (i in 0 until count) {
+            val t = i.toDouble() / sampleRate
+            val attack = (i / (sampleRate * 0.008)).coerceAtMost(1.0)
+            // A very short fade-out stops the tone from ending with a click.
+            val release = ((count - i) / (sampleRate * 0.006)).coerceAtMost(1.0)
+            val decay = exp(-note.decay * t)
+            val sample = sin(2.0 * PI * note.frequencyHz * t) * attack * release * decay * 0.45 * gain
+            pcm[offset + i] =
+              (sample * Short.MAX_VALUE)
+                .toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                .toShort()
+          }
         }
+        offset += count
       }
 
       val bufferSize = pcm.size * 2
@@ -375,7 +460,7 @@ class SoundboxAnnouncer(private val context: Context) {
 
       track.write(pcm, 0, pcm.size)
       track.play()
-      delay((noteDurationMs * 2 + 20).toLong())
+      delay(style.totalMillis + 20L)
     } catch (cancelled: CancellationException) {
       throw cancelled
     } catch (_: Throwable) {

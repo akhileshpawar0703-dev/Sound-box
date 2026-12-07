@@ -76,10 +76,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.PaymentEntity
+import com.example.domain.KhataSummary
 import com.example.ui.PayChimeUiState
 import com.example.ui.components.AutoListenSetupCard
 import com.example.ui.components.PaymentListItem
 import com.example.ui.components.PaymentReceiptDialog
+import com.example.ui.components.UdharHomeCard
 import com.example.ui.theme.JetBrainsMono
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -107,6 +109,8 @@ fun SoundboxHomeScreen(
   modifier: Modifier = Modifier,
   onAnnounceTotal: () -> Unit = {},
   onOpenProfile: () -> Unit = {},
+  udharSummary: KhataSummary = KhataSummary(),
+  onOpenUdhar: () -> Unit = {},
 ) {
   val keyboardController = LocalSoftwareKeyboardController.current
   var showEditStoreDialog by remember { mutableStateOf(false) }
@@ -192,6 +196,10 @@ fun SoundboxHomeScreen(
             )
           }
         QuickActionsRow(actions = quickActions)
+      }
+
+      item(key = "udhar_card") {
+        UdharHomeCard(summary = udharSummary, onOpen = onOpenUdhar)
       }
 
       // Shop Setup Card (shown only until setup is complete)

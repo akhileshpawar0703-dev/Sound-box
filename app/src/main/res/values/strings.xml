@@ -4,6 +4,7 @@
     <!-- Navigation -->
     <string name="nav_soundbox">Home</string>
     <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_udhar">Udhar</string>
     <string name="nav_qr_pay">QR Pay</string>
     <string name="nav_history">History</string>
     <string name="nav_settings">Settings</string>
@@ -29,9 +30,9 @@
     <string name="cancel">Cancel</string>
     <string name="clear">Clear</string>
     <string name="see_all">See all</string>
-    <string name="setup_card_title">Complete Shop Setup</string>
-    <string name="setup_card_subtitle">Enter your business name and UPI ID to switch to live counter mode (hides demo controls on this page).</string>
-    <string name="setup_finish_cta">Complete Setup</string>
+    <string name="setup_card_title">Create your shop account</string>
+    <string name="setup_card_subtitle">Enter your shop name and UPI ID. Once your account is created, the demo payments and sample controls are hidden. They come back only if you delete the account.</string>
+    <string name="setup_finish_cta">Create account</string>
     <string name="setup_status_title">Shop Setup Completed</string>
     <string name="setup_status_subtitle">Hides demo simulator controls on the Soundbox home page</string>
 
@@ -251,10 +252,10 @@
     <string name="profile_hide_amounts_subtitle">Shows ₹ •••• on Home and payment lists. Tap the eye on the Home card to peek for 5 seconds. Voice alerts are not changed.</string>
     <string name="profile_data_title">Your data</string>
     <string name="profile_data_body">PayChime keeps only the amount, payer name, UPI ID shown in the alert and time of each payment, plus this profile, on this phone. It never saves the full notification text, and nothing leaves your phone unless you tap Share or Export. Your UPI apps and bank still keep their own records, and PayChime cannot change that.</string>
-    <string name="profile_erase">Erase all data on this phone</string>
-    <string name="profile_erase_title">Erase everything?</string>
-    <string name="profile_erase_body">This deletes every payment, your profile, photo and settings from this phone. It cannot be undone.</string>
-    <string name="profile_erase_confirm">Erase</string>
+    <string name="profile_erase">Delete account and erase all data</string>
+    <string name="profile_erase_title">Delete account?</string>
+    <string name="profile_erase_body">This deletes your shop account, every payment, all udhar entries, your profile, photo and settings from this phone. Demo mode comes back afterwards. It cannot be undone.</string>
+    <string name="profile_erase_confirm">Delete account</string>
     <string name="profile_version">PayChime version %1$s</string>
     <string name="hero_peek_amounts">Show or hide amounts</string>
     <string name="settings_open_profile_subtitle">Photo, owner, phone, UPI ID and privacy</string>

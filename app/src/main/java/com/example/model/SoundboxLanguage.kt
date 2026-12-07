@@ -18,6 +18,8 @@ enum class SoundboxLanguage(
   val noPaymentsToday: String,
   /** Spoken before the amount when a payment reaches the merchant's big-payment limit. */
   val bigPayment: String,
+  /** Pattern that says who paid, used by the Detailed style; "%s" is replaced by the payer. */
+  val fromFormat: String,
 ) {
   EN(
     code = "en",
@@ -31,6 +33,7 @@ enum class SoundboxLanguage(
     paymentsWord = "payments",
     noPaymentsToday = "No payments yet today.",
     bigPayment = "Big payment.",
+    fromFormat = "from %s",
   ),
   HI(
     code = "hi",
@@ -44,6 +47,7 @@ enum class SoundboxLanguage(
     paymentsWord = "भुगतान",
     noPaymentsToday = "आज अभी तक कोई भुगतान नहीं",
     bigPayment = "बड़ा भुगतान",
+    fromFormat = "%s से",
   ),
   MR(
     code = "mr",
@@ -57,6 +61,7 @@ enum class SoundboxLanguage(
     paymentsWord = "पेमेंट",
     noPaymentsToday = "आज अद्याप कोणतेही पेमेंट नाही",
     bigPayment = "मोठे पेमेंट",
+    fromFormat = "%s कडून",
   ),
   TA(
     code = "ta",
@@ -70,6 +75,7 @@ enum class SoundboxLanguage(
     paymentsWord = "பரிவர்த்தனைகள்",
     noPaymentsToday = "இன்று இதுவரை பரிவர்த்தனைகள் இல்லை",
     bigPayment = "பெரிய பரிவர்த்தனை",
+    fromFormat = "%s இடமிருந்து",
   ),
   TE(
     code = "te",
@@ -83,6 +89,7 @@ enum class SoundboxLanguage(
     paymentsWord = "చెల్లింపులు",
     noPaymentsToday = "ఈరోజు ఇంకా చెల్లింపులు లేవు",
     bigPayment = "పెద్ద చెల్లింపు",
+    fromFormat = "%s నుండి",
   ),
   BN(
     code = "bn",
@@ -96,11 +103,14 @@ enum class SoundboxLanguage(
     paymentsWord = "টি পেমেন্ট",
     noPaymentsToday = "আজ এখনও কোনো পেমেন্ট নেই",
     bigPayment = "বড় পেমেন্ট",
+    fromFormat = "%s থেকে",
   );
 
   fun toLocale(): Locale = Locale.forLanguageTag(localeTag)
 
   fun onApp(appName: String): String = appFormat.replace("%s", appName)
+
+  fun fromPayer(payer: String): String = fromFormat.replace("%s", payer)
 
   companion object {
     fun fromCode(code: String?): SoundboxLanguage =

@@ -61,3 +61,11 @@
 - **A save error could silence an alert.** If saving a payment failed (for example, storage full), the spoken alert was skipped too. The alert now plays regardless.
 - **Old CSV exports kept customer names** in the app's temporary storage. They are removed before each new export.
 - The payment chime no longer blocks a background thread while it plays, and an app-check helper no longer uses an Android 13-only class on older phones.
+
+## Voices, udhar khata, app details and account-based demo mode
+- **Voice and sound style (Settings).** Pick any offline voice installed on the phone for the chosen language (each can be played first), a tone (standard, deep, warm, bright), how much is said (short, standard, detailed with the payer's name), and one of four payment sounds (bell, soft ding, coin, digital). Only voices that work without internet are listed; "Get more voices" opens the phone's own voice settings.
+- **Udhar khata (new tab, works fully offline).** Add customers, note udhar given and money received, see who owes what, who is overdue and since when. Payments clear the oldest udhar first. Send a polite reminder in English or Hindi through WhatsApp, SMS, a call or any share app; PayChime only opens those apps, it never sends anything itself. Export the ledger as CSV. Data lives in its own database on the phone and is removed by "Delete account". Home shows the total udhar baaki; Reports moved to a button on Home.
+- **App details.** Settings and Profile open a page with version, build number, commit, build date, install and update dates, Android version, phone model, the permissions the app holds and what each is for, and whether it can reach the internet. One tap copies it for support.
+- **Demo mode and account.** Creating the shop account (shop name and a real UPI ID) hides every demo control and removes leftover sample payments. They return only after "Delete account and erase all data".
+- Version is now 1.2.0, and the build number counts up with every build.
+- Tests: `KhataRulesTest` and `VoiceStyleTest` (23 more; 64 in total on the offline suite).

@@ -275,4 +275,53 @@ object SystemStatusHelper {
       runCatching { context.startActivity(fallback) }
     }
   }
+
+  // ---- Udhar reminders. They only hand the message to the phone's own SMS, WhatsApp and phone
+  // apps, so PayChime itself never needs the internet (WhatsApp needs it to deliver, SMS does not).
+
+  /** Opens the SMS app with [message] ready to send to [phone]. */
+  fun openSmsComposer(context: Context, phone: String, message: String): Boolean {
+    val intent =
+      Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(phone))).apply {
+        putExtra("sms_body", message)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+    return runCatching { context.startActivity(intent) }.isSuccess
+  }
+
+  /**
+   * Opens a WhatsApp chat with [whatsAppNumber] (country code and number, digits only) and the
+   * message filled in. Returns false when neither WhatsApp nor WhatsApp Business is installed.
+   */
+  fun openWhatsApp(context: Context, whatsAppNumber: String, message: String): Boolean {
+    val uri = Uri.parse("https://wa.me/$whatsAppNumber?text=" + Uri.encode(message))
+    return listOf("com.whatsapp", "com.whatsapp.w4b").any { pkg ->
+      val intent =
+        Intent(Intent.ACTION_VIEW, uri).apply {
+          setPackage(pkg)
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+      runCatching { context.startActivity(intent) }.isSuccess
+    }
+  }
+
+  /** Opens the dialler with [phone] typed in; the merchant still presses call. */
+  fun openDialer(context: Context, phone: String): Boolean {
+    val intent =
+      Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(phone))).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+    return runCatching { context.startActivity(intent) }.isSuccess
+  }
+
+  /** Lets the merchant pick any app to send [message] with. */
+  fun shareText(context: Context, message: String): Boolean {
+    val send =
+      Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, message)
+      }
+    val chooser = Intent.createChooser(send, "Send reminder").apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    return runCatching { context.startActivity(chooser) }.isSuccess
+  }
 }

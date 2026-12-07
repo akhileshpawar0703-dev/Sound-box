@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import com.example.ui.components.ShopAvatar
 import com.example.ui.components.ShopToolsCard
+import com.example.ui.components.VoiceStyleCard
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -63,8 +64,11 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
 import com.example.domain.CurrencyFormatter
+import com.example.model.AnnounceStyle
+import com.example.model.ChimeStyle
 import com.example.model.SoundboxLanguage
 import com.example.model.SpeechSpeed
+import com.example.model.VoiceTone
 import com.example.model.VolumeLevel
 import com.example.service.SystemStatusHelper
 import com.example.ui.PayChimeUiState
@@ -76,7 +80,6 @@ fun SettingsScreen(
   uiState: PayChimeUiState,
   onUpdateStoreName: (String) -> Unit,
   onUpdateMerchantUpiId: (String) -> Unit,
-  onSetupCompleteToggle: (Boolean) -> Unit,
   onAutoListenToggle: (Boolean) -> Unit,
   onAutoBankSmsToggle: (Boolean) -> Unit,
   onAutoBackgroundToggle: (Boolean) -> Unit,
@@ -96,6 +99,13 @@ fun SettingsScreen(
   onThankYouChanged: (String) -> Unit = {},
   onBigPaymentSelected: (Long) -> Unit = {},
   onOpenProfile: () -> Unit = {},
+  onOpenAbout: () -> Unit = {},
+  onVoiceSelected: (String) -> Unit = {},
+  onPreviewVoice: (String) -> Unit = {},
+  onToneSelected: (VoiceTone) -> Unit = {},
+  onAnnounceStyleSelected: (AnnounceStyle) -> Unit = {},
+  onChimeStyleSelected: (ChimeStyle) -> Unit = {},
+  onPreviewChime: (ChimeStyle) -> Unit = {},
 ) {
   val context = LocalContext.current
   var showEditStoreDialog by remember { mutableStateOf(false) }
@@ -347,16 +357,6 @@ fun SettingsScreen(
                 Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.qr_edit_upi))
               }
             }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-
-            SettingsSwitchRow(
-              title = stringResource(R.string.setup_status_title),
-              subtitle = stringResource(R.string.setup_status_subtitle),
-              checked = uiState.settings.isSetupComplete,
-              onCheckedChange = onSetupCompleteToggle,
-              testTag = "setup_complete_switch",
-            )
           }
         }
       }
@@ -561,6 +561,20 @@ fun SettingsScreen(
         }
       }
 
+      item(key = "voice_style_card") {
+        VoiceStyleCard(
+          settings = uiState.settings,
+          voiceOptions = uiState.voiceOptions,
+          onVoiceSelected = onVoiceSelected,
+          onPreviewVoice = onPreviewVoice,
+          onToneSelected = onToneSelected,
+          onStyleSelected = onAnnounceStyleSelected,
+          onChimeSelected = onChimeStyleSelected,
+          onPreviewChime = onPreviewChime,
+          onMoreVoices = { SystemStatusHelper.openTtsSettings(context) },
+        )
+      }
+
       // Guide Card
       item(key = "guide_link_card") {
         ElevatedCard(
@@ -704,6 +718,19 @@ fun SettingsScreen(
               )
               Spacer(modifier = Modifier.size(8.dp))
               Text(stringResource(R.string.settings_share_app))
+            }
+
+            OutlinedButton(
+              onClick = onOpenAbout,
+              modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("open_about_button"),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Info,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+              )
+              Spacer(modifier = Modifier.size(8.dp))
+              Text("App details and build info")
             }
           }
         }

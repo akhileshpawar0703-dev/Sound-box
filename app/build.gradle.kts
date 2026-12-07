@@ -1,4 +1,7 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 plugins {
   alias(libs.plugins.android.application)
@@ -8,6 +11,13 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+// Build details shown on the app's "App details" screen. On GitHub Actions the run number becomes
+// the build number (it only ever goes up, so each new APK installs over the last one) and the
+// commit tells exactly which code a build was made from.
+val buildNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+val gitCommit: String = System.getenv("GITHUB_SHA")?.take(7) ?: "local"
+val buildDate: String = SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH).format(Date())
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -16,8 +26,12 @@ android {
     applicationId = "com.aistudio.paychime.kxmpzq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = buildNumber
+    versionName = "1.2.0"
+
+    buildConfigField("int", "BUILD_NUMBER", "$buildNumber")
+    buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
+    buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

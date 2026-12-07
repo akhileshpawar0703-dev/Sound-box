@@ -11,9 +11,12 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.ProfileRules
 import com.example.domain.UpiIdRules
+import com.example.model.AnnounceStyle
+import com.example.model.ChimeStyle
 import com.example.model.ShopCategory
 import com.example.model.SoundboxLanguage
 import com.example.model.SpeechSpeed
+import com.example.model.VoiceTone
 import com.example.model.VolumeLevel
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
@@ -62,6 +65,11 @@ data class SoundboxSettings(
   val privacyScreen: Boolean = false,
   /** Show amounts as dots on the home screen and payment lists. */
   val hideAmounts: Boolean = false,
+  /** The installed voice chosen for the current language; empty means the phone's default. */
+  val voiceName: String = "",
+  val voiceTone: VoiceTone = VoiceTone.STANDARD,
+  val announceStyle: AnnounceStyle = AnnounceStyle.STANDARD,
+  val chimeStyle: ChimeStyle = ChimeStyle.BELL,
 ) {
   fun isBigPayment(amount: Double): Boolean =
     bigPaymentThreshold > 0L && amount >= bigPaymentThreshold.toDouble()
@@ -97,6 +105,12 @@ class SettingsRepository(private val context: Context) {
     val PHOTO_VERSION = longPreferencesKey("profile_photo_version")
     val PRIVACY_SCREEN = booleanPreferencesKey("privacy_screen")
     val HIDE_AMOUNTS = booleanPreferencesKey("hide_amounts")
+    val VOICE_TONE = stringPreferencesKey("voice_tone")
+    val ANNOUNCE_STYLE = stringPreferencesKey("announce_style")
+    val CHIME_STYLE = stringPreferencesKey("chime_style")
+
+    /** The chosen voice is remembered separately for each language. */
+    fun voiceName(language: SoundboxLanguage) = stringPreferencesKey("voice_name_${language.code}")
   }
 
   val settings: Flow<SoundboxSettings> =
@@ -106,6 +120,7 @@ class SettingsRepository(private val context: Context) {
         if (error is IOException) emit(emptyPreferences()) else throw error
       }
       .map { prefs ->
+      val language = SoundboxLanguage.fromCode(prefs[Keys.LANGUAGE])
       SoundboxSettings(
         storeName = prefs[Keys.STORE_NAME]?.takeIf { it.isNotBlank() } ?: "My Store",
         merchantUpiId = prefs[Keys.MERCHANT_UPI_ID]?.takeIf { it.isNotBlank() } ?: UpiIdRules.PLACEHOLDER,
@@ -113,7 +128,7 @@ class SettingsRepository(private val context: Context) {
         autoListenEnabled = prefs[Keys.AUTO_LISTEN] ?: true,
         autoBankSmsEnabled = prefs[Keys.AUTO_BANK_SMS] ?: true,
         autoBackgroundEnabled = prefs[Keys.AUTO_BACKGROUND] ?: true,
-        language = SoundboxLanguage.fromCode(prefs[Keys.LANGUAGE]),
+        language = language,
         volumeLevel = VolumeLevel.fromCode(prefs[Keys.VOLUME]),
         speechSpeed = SpeechSpeed.fromCode(prefs[Keys.SPEECH_SPEED]),
         isMuted = prefs[Keys.MUTED] ?: false,
@@ -134,6 +149,10 @@ class SettingsRepository(private val context: Context) {
         profilePhotoVersion = (prefs[Keys.PHOTO_VERSION] ?: 0L).coerceAtLeast(0L),
         privacyScreen = prefs[Keys.PRIVACY_SCREEN] ?: false,
         hideAmounts = prefs[Keys.HIDE_AMOUNTS] ?: false,
+        voiceName = prefs[Keys.voiceName(language)].orEmpty(),
+        voiceTone = VoiceTone.fromCode(prefs[Keys.VOICE_TONE]),
+        announceStyle = AnnounceStyle.fromCode(prefs[Keys.ANNOUNCE_STYLE]),
+        chimeStyle = ChimeStyle.fromCode(prefs[Keys.CHIME_STYLE]),
       )
     }
 
@@ -247,6 +266,22 @@ class SettingsRepository(private val context: Context) {
 
   suspend fun setPrivacyScreen(enabled: Boolean) {
     context.payChimeDataStore.edit { it[Keys.PRIVACY_SCREEN] = enabled }
+  }
+
+  suspend fun setVoiceName(language: SoundboxLanguage, voiceName: String) {
+    context.payChimeDataStore.edit { it[Keys.voiceName(language)] = voiceName }
+  }
+
+  suspend fun setVoiceTone(tone: VoiceTone) {
+    context.payChimeDataStore.edit { it[Keys.VOICE_TONE] = tone.code }
+  }
+
+  suspend fun setAnnounceStyle(style: AnnounceStyle) {
+    context.payChimeDataStore.edit { it[Keys.ANNOUNCE_STYLE] = style.code }
+  }
+
+  suspend fun setChimeStyle(style: ChimeStyle) {
+    context.payChimeDataStore.edit { it[Keys.CHIME_STYLE] = style.code }
   }
 
   suspend fun setHideAmounts(enabled: Boolean) {

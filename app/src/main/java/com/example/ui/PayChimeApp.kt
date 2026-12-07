@@ -24,11 +24,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.AutoGraph
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SpeakerPhone
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.QrCode2
@@ -67,12 +69,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavType
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.R
 import com.example.security.AppLock
 import com.example.security.findFragmentActivity
@@ -80,6 +85,9 @@ import com.example.ui.components.Celebration
 import com.example.ui.components.LocalHideAmounts
 import com.example.ui.components.PaymentSuccessOverlay
 import com.example.ui.screens.LockScreen
+import com.example.ui.screens.AboutScreen
+import com.example.ui.screens.CustomerLedgerScreen
+import com.example.ui.screens.UdharScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.GuideScreen
 import com.example.ui.screens.HistoryScreen
@@ -98,10 +106,22 @@ object PayChimeRoutes {
   const val SETTINGS = "settings"
   const val GUIDE = "guide"
   const val PROFILE = "profile"
+  const val ABOUT = "about"
+  const val UDHAR = "udhar"
+  const val UDHAR_CUSTOMER = "udhar_customer/{customerId}"
+
+  fun udharCustomer(id: Long) = "udhar_customer/$id"
 }
 
 /** Screens opened from elsewhere that slide in and hide the bottom bar. */
-private val sideRoutes = setOf(PayChimeRoutes.GUIDE, PayChimeRoutes.PROFILE)
+private val sideRoutes =
+  setOf(
+    PayChimeRoutes.GUIDE,
+    PayChimeRoutes.PROFILE,
+    PayChimeRoutes.ABOUT,
+    PayChimeRoutes.DASHBOARD,
+    PayChimeRoutes.UDHAR_CUSTOMER,
+  )
 
 private data class NavTab(
   val route: String,
@@ -121,11 +141,11 @@ private val navTabs =
       testTag = "nav_tab_soundbox",
     ),
     NavTab(
-      route = PayChimeRoutes.DASHBOARD,
-      labelRes = R.string.nav_dashboard,
-      selectedIcon = Icons.Rounded.AutoGraph,
-      unselectedIcon = Icons.Outlined.AutoGraph,
-      testTag = "nav_tab_dashboard",
+      route = PayChimeRoutes.UDHAR,
+      labelRes = R.string.nav_udhar,
+      selectedIcon = Icons.Rounded.AccountBalanceWallet,
+      unselectedIcon = Icons.Outlined.AccountBalanceWallet,
+      testTag = "nav_tab_udhar",
     ),
     NavTab(
       route = PayChimeRoutes.QR_PAY,
@@ -247,6 +267,8 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
   val scope = rememberCoroutineScope()
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
+  val udharViewModel: UdharViewModel = viewModel()
+  val udharState by udharViewModel.uiState.collectAsStateWithLifecycle()
 
   DisposableEffect(lifecycleOwner) {
     val observer = LifecycleEventObserver { _, event ->
@@ -288,20 +310,22 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
   }
 
   LaunchedEffect(viewModel) {
-    viewModel.exportEvents.collect { file ->
-      val send =
-        Intent(Intent.ACTION_SEND).apply {
-          type = "text/csv"
-          putExtra(Intent.EXTRA_STREAM, file.uri)
-          clipData = ClipData.newRawUri("PayChime payments", file.uri)
-          addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-      runCatching { context.startActivity(Intent.createChooser(send, "Share payments CSV")) }
-    }
+    viewModel.exportEvents.collect { file -> shareCsv(context, file, "PayChime payments", "Share payments CSV") }
+  }
+
+  LaunchedEffect(udharViewModel) {
+    udharViewModel.exportEvents.collect { file -> shareCsv(context, file, "PayChime udhar", "Share udhar CSV") }
   }
 
   LaunchedEffect(viewModel) {
     viewModel.toastEvents.collect { message ->
+      snackbarHostState.currentSnackbarData?.dismiss()
+      snackbarHostState.showSnackbar(message)
+    }
+  }
+
+  LaunchedEffect(udharViewModel) {
+    udharViewModel.toastEvents.collect { message ->
       snackbarHostState.currentSnackbarData?.dismiss()
       snackbarHostState.showSnackbar(message)
     }
@@ -318,7 +342,7 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
   }
 
   val showMainNavBar =
-    currentDestination?.route != PayChimeRoutes.GUIDE && currentDestination?.route != PayChimeRoutes.PROFILE
+    currentDestination?.route !in sideRoutes
 
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val useNavRail = maxWidth >= 600.dp
@@ -407,7 +431,9 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
                 onTestVoice = viewModel::testVoice,
                 onToggleAutoDemo = viewModel::toggleAutoDemo,
                 onToggleRushHour = viewModel::setDemoRushHour,
-                onOpenDashboard = { navigateToTab(PayChimeRoutes.DASHBOARD) },
+                onOpenDashboard = { navController.navigate(PayChimeRoutes.DASHBOARD) },
+                udharSummary = udharState.summary,
+                onOpenUdhar = { navigateToTab(PayChimeRoutes.UDHAR) },
                 onOpenQrPay = { navigateToTab(PayChimeRoutes.QR_PAY) },
                 onOpenGuide = { navController.navigate(PayChimeRoutes.GUIDE) },
                 onSeeAllHistory = { navigateToTab(PayChimeRoutes.HISTORY) },
@@ -424,6 +450,32 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
                 onRunRushBurst = viewModel::runRushHourBurst,
                 onResetDemoData = viewModel::resetDemoData,
                 onGoToSoundbox = { navigateToTab(PayChimeRoutes.SOUNDBOX) },
+                onBack = { navController.popBackStack() },
+              )
+            }
+
+            composable(PayChimeRoutes.UDHAR) {
+              UdharScreen(
+                state = udharState,
+                onAddCustomer = udharViewModel::addCustomer,
+                onOpenCustomer = { id -> navController.navigate(PayChimeRoutes.udharCustomer(id)) },
+                onExport = udharViewModel::exportCsv,
+              )
+            }
+
+            composable(
+              route = PayChimeRoutes.UDHAR_CUSTOMER,
+              arguments = listOf(navArgument("customerId") { type = NavType.LongType }),
+            ) { entry ->
+              CustomerLedgerScreen(
+                customerId = entry.arguments?.getLong("customerId") ?: 0L,
+                state = udharState,
+                onBack = { navController.popBackStack() },
+                onAddEntry = udharViewModel::addEntry,
+                onDeleteEntry = udharViewModel::deleteEntry,
+                onEditCustomer = { balance, name, phone -> udharViewModel.updateCustomer(balance.customer, name, phone) },
+                onDeleteCustomer = udharViewModel::deleteCustomer,
+                onNotify = udharViewModel::notify,
               )
             }
 
@@ -462,7 +514,6 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
                 uiState = uiState,
                 onUpdateStoreName = viewModel::updateStoreName,
                 onUpdateMerchantUpiId = viewModel::updateMerchantUpiId,
-                onSetupCompleteToggle = viewModel::setSetupComplete,
                 onAutoListenToggle = viewModel::setAutoListenEnabled,
                 onAutoBankSmsToggle = viewModel::setAutoBankSmsEnabled,
                 onAutoBackgroundToggle = viewModel::setAutoBackgroundEnabled,
@@ -481,6 +532,22 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
                 onThankYouChanged = viewModel::setThankYouMessage,
                 onBigPaymentSelected = viewModel::setBigPaymentThreshold,
                 onOpenProfile = { navController.navigate(PayChimeRoutes.PROFILE) },
+                onOpenAbout = { navController.navigate(PayChimeRoutes.ABOUT) },
+                onVoiceSelected = viewModel::setVoiceName,
+                onPreviewVoice = viewModel::previewVoice,
+                onToneSelected = viewModel::setVoiceTone,
+                onAnnounceStyleSelected = viewModel::setAnnounceStyle,
+                onChimeStyleSelected = viewModel::setChimeStyle,
+                onPreviewChime = viewModel::previewChime,
+              )
+            }
+
+            composable(PayChimeRoutes.ABOUT) {
+              AboutScreen(
+                paymentCount = uiState.allTimeCount,
+                customerCount = udharState.balances.size,
+                onBack = { navController.popBackStack() },
+                onCopied = { viewModel.notify("App details copied.") },
               )
             }
 
@@ -496,6 +563,7 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
                 onPrivacyScreenToggle = viewModel::setPrivacyScreen,
                 onHideAmountsToggle = viewModel::setHideAmounts,
                 onEraseAllData = viewModel::eraseAllData,
+                onOpenAbout = { navController.navigate(PayChimeRoutes.ABOUT) },
                 onAppLockToggle = { enable ->
                   if (!enable) {
                     viewModel.setAppLockEnabled(false)
@@ -534,4 +602,16 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
       onDismiss = { celebrationVisible = false },
     )
   }
+}
+
+/** Opens the share sheet for an exported CSV file. */
+private fun shareCsv(context: android.content.Context, file: ExportedFile, label: String, chooserTitle: String) {
+  val send =
+    Intent(Intent.ACTION_SEND).apply {
+      type = "text/csv"
+      putExtra(Intent.EXTRA_STREAM, file.uri)
+      clipData = ClipData.newRawUri(label, file.uri)
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+  runCatching { context.startActivity(Intent.createChooser(send, chooserTitle)) }
 }

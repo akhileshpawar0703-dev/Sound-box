@@ -2,6 +2,8 @@ package com.example
 
 import android.app.Application
 import com.example.audio.SoundboxAnnouncer
+import com.example.data.KhataDatabase
+import com.example.data.KhataRepository
 import com.example.data.PayChimeDatabase
 import com.example.data.PaymentEntity
 import com.example.data.PaymentRepository
@@ -24,6 +26,8 @@ class PayChimeApplication : Application() {
 
   val database: PayChimeDatabase by lazy { PayChimeDatabase.getInstance(this) }
   val paymentRepository: PaymentRepository by lazy { PaymentRepository(database.paymentDao()) }
+  val khataDatabase: KhataDatabase by lazy { KhataDatabase.getInstance(this) }
+  val khataRepository: KhataRepository by lazy { KhataRepository(khataDatabase) }
   val settingsRepository: SettingsRepository by lazy { SettingsRepository(this) }
   val soundboxAnnouncer: SoundboxAnnouncer by lazy { SoundboxAnnouncer(this) }
   val paymentDeduplicator = PaymentDeduplicator()
@@ -86,7 +90,7 @@ class PayChimeApplication : Application() {
           parsed.appName.takeIf {
             parsed.appId != "bank_sms" && parsed.appId != SupportedUpiApps.OTHER_UPI_ID
           }
-        soundboxAnnouncer.announcePayment(parsed.amount, settings, spokenApp)
+        soundboxAnnouncer.announcePayment(parsed.amount, settings, spokenApp, parsed.payerName)
       }
     }
   }

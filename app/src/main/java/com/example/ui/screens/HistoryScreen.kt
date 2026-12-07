@@ -85,10 +85,12 @@ fun HistoryScreen(
   var showClearDialog by remember { mutableStateOf(false) }
   var selectedReceipt by remember { mutableStateOf<PaymentEntity?>(null) }
 
-  val filterOptions = remember {
-    listOf("all" to "All", "live" to "Live", "demo" to "Demo") +
-      SupportedUpiApps.knownApps.take(4).map { it.id to it.displayName }
-  }
+  val demoMode = !uiState.settings.isSetupComplete
+  val filterOptions =
+    remember(demoMode) {
+      (if (demoMode) listOf("all" to "All", "live" to "Live", "demo" to "Demo") else listOf("all" to "All")) +
+        SupportedUpiApps.knownApps.take(4).map { it.id to it.displayName }
+    }
 
   Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyColumn(

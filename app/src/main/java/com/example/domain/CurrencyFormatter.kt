@@ -1,5 +1,6 @@
 package com.example.domain
 
+import com.example.model.AnnounceStyle
 import com.example.model.SoundboxLanguage
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -200,23 +201,55 @@ object SpeechPhraseFormatter {
     return if (text.last() in ".!?।") text else "$text."
   }
 
+  /** Names the notification parser uses when it could not read who paid. */
+  private val genericPayers = setOf("upi customer", "bank upi credit", "counter qr customer", "customer")
+
+  /**
+   * A payer name that is safe and pleasant to say aloud: letters, spaces, dots and hyphens only,
+   * at most 24 characters. Returns null for placeholders such as "UPI Customer" or for text
+   * that is not a name (a handle with numbers, for example).
+   */
+  fun cleanPayerName(raw: String?): String? {
+    // A UPI handle or anything with digits is not a name worth reading out.
+    if (raw == null || raw.any { it.isDigit() || it == '@' }) return null
+    val text =
+      raw
+        .filter { it.isLetter() || it == ' ' || it == '.' || it == '-' }
+        ?.replace(Regex("\\s+"), " ")
+        ?.trim()
+        ?.take(24)
+        ?.trim()
+        .orEmpty()
+    if (text.length < 2) return null
+    if (text.lowercase() in genericPayers || text.lowercase().startsWith("upi collect")) return null
+    return text
+  }
+
   fun formatAnnouncement(
     amount: Double,
     language: SoundboxLanguage,
     appName: String? = null,
     bigPayment: Boolean = false,
     thankYou: String? = null,
+    style: AnnounceStyle = AnnounceStyle.STANDARD,
+    payerName: String? = null,
   ): String {
     val (rupees, paise) = splitAmount(amount)
-    val app = cleanAppName(appName)
+    val payer = if (style == AnnounceStyle.DETAILED) cleanPayerName(payerName) else null
+    val app = if (style == AnnounceStyle.SHORT) null else cleanAppName(appName)
 
     val core =
       if (language == SoundboxLanguage.EN) {
         val where = if (app != null) " ${language.onApp(app)}" else ""
-        "Payment received$where. ${englishAmount(rupees, paise)}."
+        val who = if (payer != null) " ${language.fromPayer(payer)}" else ""
+        when (style) {
+          AnnounceStyle.SHORT -> "${englishAmount(rupees, paise)} received."
+          else -> "Payment received$who$where. ${englishAmount(rupees, paise)}."
+        }
       } else {
         val where = if (app != null) "${language.onApp(app)} " else ""
-        "$where${localAmount(rupees, paise, language)} ${language.receivedSuffix}"
+        val who = if (payer != null) "${language.fromPayer(payer)} " else ""
+        "$who$where${localAmount(rupees, paise, language)} ${language.receivedSuffix}"
       }
 
     val closing = cleanThankYou(thankYou)

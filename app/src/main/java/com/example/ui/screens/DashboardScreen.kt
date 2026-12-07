@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Dataset
@@ -39,6 +40,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -84,6 +86,7 @@ fun DashboardScreen(
   onResetDemoData: () -> Unit,
   onGoToSoundbox: () -> Unit,
   modifier: Modifier = Modifier,
+  onBack: () -> Unit = {},
 ) {
   var showResetDialog by remember { mutableStateOf(false) }
 
@@ -95,11 +98,19 @@ fun DashboardScreen(
     ) {
       item(key = "dash_header") {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Text(
-            text = stringResource(R.string.dashboard_title),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-          )
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, modifier = Modifier.testTag("dashboard_back_button")) {
+              Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = stringResource(R.string.action_back),
+              )
+            }
+            Text(
+              text = stringResource(R.string.dashboard_title),
+              style = MaterialTheme.typography.headlineMedium,
+              color = MaterialTheme.colorScheme.onBackground,
+            )
+          }
           Text(
             text = stringResource(R.string.dashboard_subtitle),
             style = MaterialTheme.typography.bodyMedium,
@@ -126,7 +137,7 @@ fun DashboardScreen(
                   modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
               }
-              if (uiState.todayPayments.isNotEmpty()) {
+              if (uiState.todayPayments.isNotEmpty() && !uiState.settings.isSetupComplete) {
                 Surface(
                   color = MaterialTheme.colorScheme.surfaceVariant,
                   shape = RoundedCornerShape(99.dp),
@@ -144,8 +155,9 @@ fun DashboardScreen(
         }
       }
 
-      // Demo Scenario Launcher Card: before setup, or while demo payments are still stored
-      if (!uiState.settings.isSetupComplete || uiState.hasDemoPayments) item(key = "demo_launcher") {
+      // Demo Scenario Launcher Card: only until the shop account is created. It comes back only
+      // after the account is deleted.
+      if (!uiState.settings.isSetupComplete) item(key = "demo_launcher") {
         ElevatedCard(
           shape = RoundedCornerShape(20.dp),
           colors =
@@ -295,7 +307,10 @@ fun DashboardScreen(
               )
             }
             if (uiState.weeklyCollections.none { it.count > 0 }) {
-              EmptyVisualizationHint(onLoadSampleDay = onLoadSampleDay)
+              EmptyVisualizationHint(
+                showSampleButton = !uiState.settings.isSetupComplete,
+                onLoadSampleDay = onLoadSampleDay,
+              )
             } else {
               WeeklyBars(days = uiState.weeklyCollections)
             }
@@ -345,7 +360,10 @@ fun DashboardScreen(
             }
 
             if (uiState.hourlyCollections.isEmpty()) {
-              EmptyVisualizationHint(onLoadSampleDay = onLoadSampleDay)
+              EmptyVisualizationHint(
+                showSampleButton = !uiState.settings.isSetupComplete,
+                onLoadSampleDay = onLoadSampleDay,
+              )
             } else {
               HourlyBarChart(hourly = uiState.hourlyCollections)
             }
@@ -370,7 +388,10 @@ fun DashboardScreen(
             )
 
             if (uiState.appBreakdown.isEmpty()) {
-              EmptyVisualizationHint(onLoadSampleDay = onLoadSampleDay)
+              EmptyVisualizationHint(
+                showSampleButton = !uiState.settings.isSetupComplete,
+                onLoadSampleDay = onLoadSampleDay,
+              )
             } else {
               AppShareDonutSection(
                 slices = uiState.appBreakdown,
@@ -732,7 +753,7 @@ private fun AppShareDonutSection(
 }
 
 @Composable
-private fun EmptyVisualizationHint(onLoadSampleDay: () -> Unit) {
+private fun EmptyVisualizationHint(showSampleButton: Boolean, onLoadSampleDay: () -> Unit) {
   Column(
     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -743,11 +764,13 @@ private fun EmptyVisualizationHint(onLoadSampleDay: () -> Unit) {
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    FilledTonalButton(
-      onClick = onLoadSampleDay,
-      modifier = Modifier.minimumInteractiveComponentSize(),
-    ) {
-      Text(stringResource(R.string.dashboard_load_sample))
+    if (showSampleButton) {
+      FilledTonalButton(
+        onClick = onLoadSampleDay,
+        modifier = Modifier.minimumInteractiveComponentSize(),
+      ) {
+        Text(stringResource(R.string.dashboard_load_sample))
+      }
     }
   }
 }
