@@ -496,6 +496,7 @@ fun ProfileScreen(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProfileHero(
   storeName: String,
