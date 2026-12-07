@@ -125,7 +125,7 @@ object SystemStatusHelper {
     val installer: String? =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         runCatching {
-          context.packageManager.getInstallSourceInfo(context.packageName).installingPackage
+          context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
         }.getOrNull()
       } else {
         @Suppress("DEPRECATION")
