@@ -63,25 +63,26 @@ fun HomeHeader(
   onOpenGuide: () -> Unit,
   onToggleMute: () -> Unit,
   modifier: Modifier = Modifier,
+  photoVersion: Long = 0L,
+  onOpenProfile: () -> Unit = {},
 ) {
   val greeting = remember { greetingRes(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
-  val initial = storeName.trim().firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "P"
 
   Row(
     modifier = modifier.fillMaxWidth(),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Box(
-      modifier = Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-      contentAlignment = Alignment.Center,
-    ) {
-      Text(
-        text = initial,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onPrimary,
-      )
-    }
+    ShopAvatar(
+      storeName = storeName,
+      photoVersion = photoVersion,
+      size = 48.dp,
+      modifier =
+        Modifier
+          .clip(CircleShape)
+          .clickable(role = Role.Button, onClick = onOpenProfile)
+          .testTag("open_profile_button"),
+    )
 
     Column(modifier = Modifier.weight(1f)) {
       Text(

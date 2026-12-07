@@ -106,6 +106,7 @@ fun SoundboxHomeScreen(
   onRefreshReadiness: () -> Unit,
   modifier: Modifier = Modifier,
   onAnnounceTotal: () -> Unit = {},
+  onOpenProfile: () -> Unit = {},
 ) {
   val keyboardController = LocalSoftwareKeyboardController.current
   var showEditStoreDialog by remember { mutableStateOf(false) }
@@ -147,6 +148,8 @@ fun SoundboxHomeScreen(
           onEditStore = { showEditStoreDialog = true },
           onOpenGuide = onOpenGuide,
           onToggleMute = onToggleMute,
+          photoVersion = uiState.settings.profilePhotoVersion,
+          onOpenProfile = onOpenProfile,
         )
       }
 

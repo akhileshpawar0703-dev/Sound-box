@@ -41,8 +41,9 @@ fun AnimatedAmount(
   }
 
   val shown = from + (to - from) * progress.value
+  val hidden = LocalHideAmounts.current
   Text(
-    text = prefix + CurrencyFormatter.formatInr(shown),
+    text = prefix + if (hidden) MASKED_AMOUNT else CurrencyFormatter.formatInr(shown),
     modifier = modifier,
     style = style,
     color = color,

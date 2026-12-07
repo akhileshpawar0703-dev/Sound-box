@@ -9,7 +9,9 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.domain.ProfileRules
 import com.example.domain.UpiIdRules
+import com.example.model.ShopCategory
 import com.example.model.SoundboxLanguage
 import com.example.model.SpeechSpeed
 import com.example.model.VolumeLevel
@@ -49,6 +51,17 @@ data class SoundboxSettings(
   val bigPaymentThreshold: Long = 0L,
   /** Ask for fingerprint, face or phone PIN before the app's screens are shown. */
   val appLockEnabled: Boolean = false,
+  val ownerName: String = "",
+  /** Ten digits, or empty when the merchant has not added one. */
+  val ownerPhone: String = "",
+  val shopCategory: ShopCategory = ShopCategory.OTHER,
+  val shopAddress: String = "",
+  /** 0 means no shop photo; otherwise the time the photo was saved, so the picture reloads. */
+  val profilePhotoVersion: Long = 0L,
+  /** Block screenshots and hide the app's preview in the recent-apps list. */
+  val privacyScreen: Boolean = false,
+  /** Show amounts as dots on the home screen and payment lists. */
+  val hideAmounts: Boolean = false,
 ) {
   fun isBigPayment(amount: Double): Boolean =
     bigPaymentThreshold > 0L && amount >= bigPaymentThreshold.toDouble()
@@ -77,6 +90,13 @@ class SettingsRepository(private val context: Context) {
     val THANK_YOU = stringPreferencesKey("thank_you_message")
     val BIG_PAYMENT = longPreferencesKey("big_payment_threshold")
     val APP_LOCK = booleanPreferencesKey("app_lock")
+    val OWNER_NAME = stringPreferencesKey("owner_name")
+    val OWNER_PHONE = stringPreferencesKey("owner_phone")
+    val SHOP_CATEGORY = stringPreferencesKey("shop_category")
+    val SHOP_ADDRESS = stringPreferencesKey("shop_address")
+    val PHOTO_VERSION = longPreferencesKey("profile_photo_version")
+    val PRIVACY_SCREEN = booleanPreferencesKey("privacy_screen")
+    val HIDE_AMOUNTS = booleanPreferencesKey("hide_amounts")
   }
 
   val settings: Flow<SoundboxSettings> =
@@ -107,6 +127,13 @@ class SettingsRepository(private val context: Context) {
         thankYouMessage = prefs[Keys.THANK_YOU].orEmpty(),
         bigPaymentThreshold = (prefs[Keys.BIG_PAYMENT] ?: 0L).coerceAtLeast(0L),
         appLockEnabled = prefs[Keys.APP_LOCK] ?: false,
+        ownerName = prefs[Keys.OWNER_NAME].orEmpty(),
+        ownerPhone = prefs[Keys.OWNER_PHONE].orEmpty(),
+        shopCategory = ShopCategory.fromCode(prefs[Keys.SHOP_CATEGORY]),
+        shopAddress = prefs[Keys.SHOP_ADDRESS].orEmpty(),
+        profilePhotoVersion = (prefs[Keys.PHOTO_VERSION] ?: 0L).coerceAtLeast(0L),
+        privacyScreen = prefs[Keys.PRIVACY_SCREEN] ?: false,
+        hideAmounts = prefs[Keys.HIDE_AMOUNTS] ?: false,
       )
     }
 
@@ -196,5 +223,38 @@ class SettingsRepository(private val context: Context) {
 
   suspend fun setAppLockEnabled(enabled: Boolean) {
     context.payChimeDataStore.edit { it[Keys.APP_LOCK] = enabled }
+  }
+
+  suspend fun updateProfile(
+    storeName: String,
+    ownerName: String,
+    phone: String,
+    category: ShopCategory,
+    address: String,
+  ) {
+    context.payChimeDataStore.edit {
+      it[Keys.STORE_NAME] = ProfileRules.cleanText(storeName, ProfileRules.MAX_SHOP_NAME).ifBlank { "My Store" }
+      it[Keys.OWNER_NAME] = ProfileRules.cleanText(ownerName, ProfileRules.MAX_OWNER_NAME)
+      it[Keys.OWNER_PHONE] = ProfileRules.normalizePhone(phone)
+      it[Keys.SHOP_CATEGORY] = category.code
+      it[Keys.SHOP_ADDRESS] = ProfileRules.cleanText(address, ProfileRules.MAX_ADDRESS)
+    }
+  }
+
+  suspend fun setProfilePhotoVersion(version: Long) {
+    context.payChimeDataStore.edit { it[Keys.PHOTO_VERSION] = version.coerceAtLeast(0L) }
+  }
+
+  suspend fun setPrivacyScreen(enabled: Boolean) {
+    context.payChimeDataStore.edit { it[Keys.PRIVACY_SCREEN] = enabled }
+  }
+
+  suspend fun setHideAmounts(enabled: Boolean) {
+    context.payChimeDataStore.edit { it[Keys.HIDE_AMOUNTS] = enabled }
+  }
+
+  /** Forgets every saved setting and the profile, returning the app to how it was when installed. */
+  suspend fun clearAll() {
+    context.payChimeDataStore.edit { it.clear() }
   }
 }

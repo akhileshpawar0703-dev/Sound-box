@@ -41,3 +41,12 @@
 
 ## Tests
 `UpiParserRegressionTest` and `AnnouncementLogicTest` cover the fixes above (21 tests). The existing tests still pass.
+
+- **Profile page.** Tap the shop photo on Home, or the profile card in Settings. Add a shop photo (cropped square and re-saved without location data), owner name, mobile number, business type and address, and manage your UPI ID and QR. It shows today's and all-time totals and a live privacy checklist.
+- **Privacy and security.**
+  - PayChime asks for no internet permission, so it cannot send anything online. The profile page checks this on the phone itself, and the build now fails if the permission is ever added.
+  - Cloud backup and device-to-device copying are switched off, so payments never reach Google Drive or another backup.
+  - "Block screenshots" stops screenshots and screen recording and hides the app in the recent-apps list.
+  - "Hide amounts" shows ₹ •••• on Home and payment lists; the eye on the Home card shows them for 5 seconds. Voice alerts are not changed.
+  - "Erase all data" deletes payments, profile, photo and settings from the phone after a confirmation.
+  - App lock moved to the profile page.

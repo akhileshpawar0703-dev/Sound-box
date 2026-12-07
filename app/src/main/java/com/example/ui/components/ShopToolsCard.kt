@@ -22,7 +22,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,16 +44,14 @@ private val BigPaymentChoices = listOf(0L, 500L, 1_000L, 2_000L, 5_000L, 10_000L
 private val ThankYouSuggestions =
   listOf("Thank you, visit again!", "धन्यवाद, फिर आइए!", "Have a nice day!")
 
-/** Settings that help a small shop: a spoken thank-you, a big-payment call-out and an app lock. */
+/** Settings that help a small shop: a spoken thank-you and a big-payment call-out. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShopToolsCard(
   thankYouMessage: String,
   bigPaymentThreshold: Long,
-  appLockEnabled: Boolean,
   onThankYouChanged: (String) -> Unit,
   onBigPaymentSelected: (Long) -> Unit,
-  onAppLockToggle: (Boolean) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   var showThankYouDialog by remember { mutableStateOf(false) }
@@ -150,32 +147,6 @@ fun ShopToolsCard(
             modifier = Modifier.testTag("big_payment_chip_$limit"),
           )
         }
-      }
-
-      HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
-
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-          Text(
-            text = stringResource(R.string.settings_lock_title),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
-          Text(
-            text = stringResource(R.string.settings_lock_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-        Switch(
-          checked = appLockEnabled,
-          onCheckedChange = onAppLockToggle,
-          modifier = Modifier.testTag("app_lock_switch"),
-        )
       }
     }
   }

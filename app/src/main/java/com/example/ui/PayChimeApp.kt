@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -76,11 +77,13 @@ import com.example.R
 import com.example.security.AppLock
 import com.example.security.findFragmentActivity
 import com.example.ui.components.Celebration
+import com.example.ui.components.LocalHideAmounts
 import com.example.ui.components.PaymentSuccessOverlay
 import com.example.ui.screens.LockScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.GuideScreen
 import com.example.ui.screens.HistoryScreen
+import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.QrPayScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SoundboxHomeScreen
@@ -94,7 +97,11 @@ object PayChimeRoutes {
   const val HISTORY = "history"
   const val SETTINGS = "settings"
   const val GUIDE = "guide"
+  const val PROFILE = "profile"
 }
+
+/** Screens opened from elsewhere that slide in and hide the bottom bar. */
+private val sideRoutes = setOf(PayChimeRoutes.GUIDE, PayChimeRoutes.PROFILE)
 
 private data class NavTab(
   val route: String,
@@ -152,6 +159,19 @@ fun PayChimeApp(viewModel: PayChimeViewModel) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
 
+  // "Block screenshots": Android hides the window from screenshots, screen recording and the
+  // recent-apps preview while this flag is set.
+  val activity = context as? Activity
+  val privacyScreen = uiState.settings.privacyScreen
+  DisposableEffect(activity, privacyScreen) {
+    if (privacyScreen) {
+      activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    } else {
+      activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+    onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+  }
+
   when {
     !uiState.settingsLoaded ->
       Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
@@ -179,7 +199,10 @@ fun PayChimeApp(viewModel: PayChimeViewModel) {
       LockScreen(storeName = uiState.settings.storeName, onUnlockClick = unlock)
     }
 
-    else -> PayChimeMain(viewModel = viewModel, uiState = uiState)
+    else ->
+      CompositionLocalProvider(LocalHideAmounts provides uiState.settings.hideAmounts) {
+        PayChimeMain(viewModel = viewModel, uiState = uiState)
+      }
   }
 }
 
@@ -294,7 +317,8 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
     }
   }
 
-  val showMainNavBar = currentDestination?.route != PayChimeRoutes.GUIDE
+  val showMainNavBar =
+    currentDestination?.route != PayChimeRoutes.GUIDE && currentDestination?.route != PayChimeRoutes.PROFILE
 
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val useNavRail = maxWidth >= 600.dp
@@ -351,7 +375,7 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
             navController = navController,
             startDestination = PayChimeRoutes.SOUNDBOX,
             enterTransition = {
-              if (targetState.destination.route == PayChimeRoutes.GUIDE) {
+              if (targetState.destination.route in sideRoutes) {
                 slideInHorizontally(tween(320)) { it / 3 } + fadeIn(tween(260))
               } else {
                 fadeIn(tween(260, delayMillis = 60)) + slideInVertically(tween(320)) { it / 30 }
@@ -360,7 +384,7 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
             exitTransition = { fadeOut(tween(140)) },
             popEnterTransition = { fadeIn(tween(240)) },
             popExitTransition = {
-              if (initialState.destination.route == PayChimeRoutes.GUIDE) {
+              if (initialState.destination.route in sideRoutes) {
                 slideOutHorizontally(tween(280)) { it / 3 } + fadeOut(tween(220))
               } else {
                 fadeOut(tween(140))
@@ -389,6 +413,7 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
                 onSeeAllHistory = { navigateToTab(PayChimeRoutes.HISTORY) },
                 onRefreshReadiness = viewModel::refreshSystemStatus,
                 onAnnounceTotal = viewModel::announceTodayTotal,
+                onOpenProfile = { navController.navigate(PayChimeRoutes.PROFILE) },
               )
             }
 
@@ -455,6 +480,22 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
                 onAnnounceAppToggle = viewModel::setAnnounceApp,
                 onThankYouChanged = viewModel::setThankYouMessage,
                 onBigPaymentSelected = viewModel::setBigPaymentThreshold,
+                onOpenProfile = { navController.navigate(PayChimeRoutes.PROFILE) },
+              )
+            }
+
+            composable(PayChimeRoutes.PROFILE) {
+              ProfileScreen(
+                uiState = uiState,
+                onBack = { navController.popBackStack() },
+                onSaveProfile = viewModel::saveProfile,
+                onSaveUpiId = viewModel::updateMerchantUpiId,
+                onPhotoPicked = viewModel::setProfilePhoto,
+                onRemovePhoto = viewModel::removeProfilePhoto,
+                onOpenQr = { navigateToTab(PayChimeRoutes.QR_PAY) },
+                onPrivacyScreenToggle = viewModel::setPrivacyScreen,
+                onHideAmountsToggle = viewModel::setHideAmounts,
+                onEraseAllData = viewModel::eraseAllData,
                 onAppLockToggle = { enable ->
                   if (!enable) {
                     viewModel.setAppLockEnabled(false)

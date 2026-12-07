@@ -8,10 +8,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.PayChimeApplication
 import com.example.data.PaymentEntity
+import com.example.data.ProfilePhotoStore
 import com.example.data.SoundboxSettings
 import com.example.domain.CsvExporter
 import com.example.domain.CurrencyFormatter
+import com.example.domain.ProfileRules
 import com.example.domain.UpiIdRules
+import com.example.model.ShopCategory
 import com.example.model.SoundboxLanguage
 import com.example.model.SpeechSpeed
 import com.example.model.SupportedUpiApps
@@ -644,6 +647,67 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
     // lock them out of this session.
     if (enabled) unlockedFlow.value = true
     viewModelScope.launch { settingsRepository.setAppLockEnabled(enabled) }
+  }
+
+  fun setPrivacyScreen(enabled: Boolean) {
+    viewModelScope.launch { settingsRepository.setPrivacyScreen(enabled) }
+  }
+
+  fun setHideAmounts(enabled: Boolean) {
+    viewModelScope.launch { settingsRepository.setHideAmounts(enabled) }
+  }
+
+  fun saveProfile(
+    storeName: String,
+    ownerName: String,
+    phone: String,
+    category: ShopCategory,
+    address: String,
+  ) {
+    if (!ProfileRules.isValidPhone(ProfileRules.normalizePhone(phone))) {
+      _toastEvents.tryEmit("Enter a 10-digit mobile number.")
+      return
+    }
+    viewModelScope.launch {
+      settingsRepository.updateProfile(storeName, ownerName, phone, category, address)
+      _toastEvents.tryEmit("Profile saved.")
+    }
+  }
+
+  fun setProfilePhoto(uri: Uri) {
+    viewModelScope.launch {
+      val saved = withContext(Dispatchers.IO) { ProfilePhotoStore.saveFromUri(getApplication(), uri) }
+      if (saved) {
+        settingsRepository.setProfilePhotoVersion(System.currentTimeMillis())
+      } else {
+        _toastEvents.tryEmit("Could not use that photo. Try another one.")
+      }
+    }
+  }
+
+  fun removeProfilePhoto() {
+    viewModelScope.launch {
+      withContext(Dispatchers.IO) { ProfilePhotoStore.delete(getApplication()) }
+      settingsRepository.setProfilePhotoVersion(0L)
+    }
+  }
+
+  /** Deletes every payment, the profile, the photo, saved settings and temporary share files. */
+  fun eraseAllData() {
+    toggleAutoDemo(false)
+    announcer.stop()
+    viewModelScope.launch {
+      withContext(Dispatchers.IO) {
+        val context = getApplication<Application>()
+        ProfilePhotoStore.delete(context)
+        File(context.cacheDir, "exports").deleteRecursively()
+        File(context.cacheDir, "qr").deleteRecursively()
+      }
+      paymentRepository.clearAllPayments()
+      settingsRepository.clearAll()
+      unlockedFlow.value = true
+      _toastEvents.tryEmit("All PayChime data on this phone was erased.")
+    }
   }
 
   fun notify(message: String) {

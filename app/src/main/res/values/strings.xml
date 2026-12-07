@@ -216,4 +216,47 @@
     <string name="tile_label">PayChime sound</string>
     <string name="tile_sound_on">Sound on</string>
     <string name="tile_muted">Muted</string>
+
+    <!-- Profile page and privacy -->
+    <string name="profile_title">Profile</string>
+    <string name="profile_photo_description">Shop photo</string>
+    <string name="profile_change_photo">Change photo</string>
+    <string name="profile_remove_photo">Remove photo</string>
+    <string name="profile_stat_today">Today</string>
+    <string name="profile_stat_total">All time</string>
+    <string name="profile_stat_payments">Payments</string>
+    <string name="profile_details_title">Shop details</string>
+    <string name="profile_shop_name">Shop name</string>
+    <string name="profile_owner_name">Owner name</string>
+    <string name="profile_phone">Mobile number (optional)</string>
+    <string name="profile_phone_error">Enter a 10-digit mobile number</string>
+    <string name="profile_business_type">Business type</string>
+    <string name="profile_address">Shop address (optional)</string>
+    <string name="profile_save">Save changes</string>
+    <string name="profile_payment_title">Payment details</string>
+    <string name="profile_upi_error">Enter a valid UPI ID, like yourshop@okaxis</string>
+    <string name="profile_upi_save">Save UPI ID</string>
+    <string name="profile_show_qr">Show my QR</string>
+    <string name="profile_privacy_title">Privacy &amp; security</string>
+    <string name="profile_privacy_score">%1$d of %2$d protections on</string>
+    <string name="profile_offline_title">Works fully offline</string>
+    <string name="profile_offline_ok">PayChime has no internet permission, so it cannot send anything online. Checked on this phone just now.</string>
+    <string name="profile_offline_bad">Warning: this copy of PayChime is able to use the internet.</string>
+    <string name="profile_backup_title">Cloud backup is off</string>
+    <string name="profile_backup_ok">Your payments and profile are never copied to Google Drive or any backup service.</string>
+    <string name="profile_backup_bad">Warning: cloud backup is on for this copy of PayChime.</string>
+    <string name="profile_privacy_screen_title">Block screenshots</string>
+    <string name="profile_privacy_screen_subtitle">Stops screenshots and screen recording, and hides PayChime in the recent-apps list.</string>
+    <string name="profile_hide_amounts_title">Hide amounts on screen</string>
+    <string name="profile_hide_amounts_subtitle">Shows ₹ •••• on Home and payment lists. Tap the eye on the Home card to peek for 5 seconds. Voice alerts are not changed.</string>
+    <string name="profile_data_title">Your data</string>
+    <string name="profile_data_body">PayChime keeps only the amount, payer name, UPI ID shown in the alert and time of each payment, plus this profile, on this phone. It never saves the full notification text, and nothing leaves your phone unless you tap Share or Export. Your UPI apps and bank still keep their own records, and PayChime cannot change that.</string>
+    <string name="profile_erase">Erase all data on this phone</string>
+    <string name="profile_erase_title">Erase everything?</string>
+    <string name="profile_erase_body">This deletes every payment, your profile, photo and settings from this phone. It cannot be undone.</string>
+    <string name="profile_erase_confirm">Erase</string>
+    <string name="profile_version">PayChime version %1$s</string>
+    <string name="hero_peek_amounts">Show or hide amounts</string>
+    <string name="settings_open_profile_subtitle">Photo, owner, phone, UPI ID and privacy</string>
+    <string name="action_back">Back</string>
 </resources>

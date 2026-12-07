@@ -132,7 +132,7 @@ fun PaymentListItem(
     }
 
     Text(
-      text = "+${CurrencyFormatter.formatInr(payment.amount)}",
+      text = if (LocalHideAmounts.current) "+$MASKED_AMOUNT" else "+${CurrencyFormatter.formatInr(payment.amount)}",
       fontWeight = FontWeight.Bold,
       style = MaterialTheme.typography.titleMedium,
       color = PayChimeColors.current.received,

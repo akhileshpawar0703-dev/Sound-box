@@ -22,7 +22,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -70,6 +79,17 @@ fun TodayHeroCard(
   val shape = RoundedCornerShape(28.dp)
   val soft = Color.White.copy(alpha = 0.82f)
 
+  // With "hide amounts" on, the eye button shows them for five seconds.
+  val hideSetting = LocalHideAmounts.current
+  var peeking by remember { mutableStateOf(false) }
+  LaunchedEffect(peeking) {
+    if (peeking) {
+      delay(5_000L)
+      peeking = false
+    }
+  }
+
+  CompositionLocalProvider(LocalHideAmounts provides (hideSetting && !peeking)) {
   Box(
     modifier =
       modifier
@@ -101,7 +121,25 @@ fun TodayHeroCard(
           style = MaterialTheme.typography.labelLarge,
           color = soft,
         )
-        ListeningPill(isMuted = isMuted, isSpeaking = isSpeaking, isListening = isListening)
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          if (hideSetting) {
+            IconButton(
+              onClick = { peeking = !peeking },
+              modifier = Modifier.size(32.dp).testTag("hero_peek_button"),
+            ) {
+              Icon(
+                imageVector = if (peeking) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                contentDescription = stringResource(R.string.hero_peek_amounts),
+                tint = Color.White,
+                modifier = Modifier.size(20.dp),
+              )
+            }
+          }
+          ListeningPill(isMuted = isMuted, isSpeaking = isSpeaking, isListening = isListening)
+        }
       }
 
       AnimatedAmount(
@@ -216,7 +254,8 @@ fun TodayHeroCard(
             )
           }
           Text(
-            text = "+${CurrencyFormatter.formatInr(lastPayment.amount)}",
+            text =
+              if (LocalHideAmounts.current) "+$MASKED_AMOUNT" else "+${CurrencyFormatter.formatInr(lastPayment.amount)}",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = Color.White,
@@ -238,6 +277,7 @@ fun TodayHeroCard(
         }
       }
     }
+  }
   }
 }
 

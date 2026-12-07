@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.ShopAvatar
 import com.example.ui.components.ShopToolsCard
 import android.Manifest
 import android.content.Intent
@@ -94,7 +95,7 @@ fun SettingsScreen(
   onAnnounceAppToggle: (Boolean) -> Unit = {},
   onThankYouChanged: (String) -> Unit = {},
   onBigPaymentSelected: (Long) -> Unit = {},
-  onAppLockToggle: (Boolean) -> Unit = {},
+  onOpenProfile: () -> Unit = {},
 ) {
   val context = LocalContext.current
   var showEditStoreDialog by remember { mutableStateOf(false) }
@@ -118,6 +119,49 @@ fun SettingsScreen(
           style = MaterialTheme.typography.headlineMedium,
           color = MaterialTheme.colorScheme.onBackground,
         )
+      }
+
+      // Link to the full shop profile
+      item(key = "profile_link_card") {
+        ElevatedCard(
+          shape = RoundedCornerShape(20.dp),
+          colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+          Row(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .clickable(onClick = onOpenProfile)
+                .padding(16.dp)
+                .testTag("settings_open_profile_row"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+          ) {
+            ShopAvatar(
+              storeName = uiState.settings.storeName,
+              photoVersion = uiState.settings.profilePhotoVersion,
+              size = 48.dp,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = uiState.settings.storeName,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+              Text(
+                text = stringResource(R.string.settings_open_profile_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
       }
 
       // Automatic UPI Detection Card
@@ -323,10 +367,8 @@ fun SettingsScreen(
         ShopToolsCard(
           thankYouMessage = uiState.settings.thankYouMessage,
           bigPaymentThreshold = uiState.settings.bigPaymentThreshold,
-          appLockEnabled = uiState.settings.appLockEnabled,
           onThankYouChanged = onThankYouChanged,
           onBigPaymentSelected = onBigPaymentSelected,
-          onAppLockToggle = onAppLockToggle,
         )
       }
 
