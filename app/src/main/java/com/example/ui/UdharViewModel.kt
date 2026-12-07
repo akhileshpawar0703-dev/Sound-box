@@ -128,8 +128,8 @@ class UdharViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   /**
-   * Notes udhar given ([isCredit] true) or money received back (false). [dueDays] is how many days
-   * the customer promised to pay within; 0 for no date.
+   * Notes udhar given ([isCredit] true) or money received back (false) for a customer already in
+   * the khata. [dueDays] is how many days the customer promised to pay within; 0 for no date.
    */
   fun addEntry(customerId: Long, isCredit: Boolean, amountText: String, note: String, dueDays: Int) {
     val paise = KhataRules.parseRupeesToPaise(amountText)
@@ -137,6 +137,73 @@ class UdharViewModel(application: Application) : AndroidViewModel(application) {
       say("Enter an amount between ₹0.01 and ₹1,00,00,000.")
       return
     }
+    val name = uiState.value.balances.firstOrNull { it.customer.id == customerId }?.customer?.name.orEmpty()
+    viewModelScope.launch { saveEntry(customerId, name, isCredit, paise, note, dueDays) }
+  }
+
+  /**
+   * One step for the shopkeeper: pick an existing customer, or type a new name, then the amount.
+   * A new customer is created on the spot. Returns the customer through [onDone] so the screen can
+   * open their page.
+   */
+  fun quickEntry(
+    existingId: Long?,
+    name: String,
+    phone: String,
+    isCredit: Boolean,
+    amountText: String,
+    note: String,
+    dueDays: Int,
+    onDone: (Long) -> Unit = {},
+  ) {
+    val paise = KhataRules.parseRupeesToPaise(amountText)
+    if (paise == null) {
+      say("Enter an amount between ₹0.01 and ₹1,00,00,000.")
+      return
+    }
+    val known = uiState.value.balances
+    val cleanName = KhataRules.cleanText(name, KhataRules.MAX_NAME)
+    // A name that already exists is the same customer, even when typed without picking the chip.
+    val matchId = existingId ?: known.firstOrNull { it.customer.name.equals(cleanName, ignoreCase = true) }?.customer?.id
+    if (matchId == null) {
+      val cleanPhone = ProfileRules.normalizePhone(phone)
+      if (cleanName.isEmpty()) {
+        say("Enter the customer's name.")
+        return
+      }
+      if (!isCredit) {
+        say("Pick a customer who owes you.")
+        return
+      }
+      if (!ProfileRules.isValidPhone(cleanPhone)) {
+        say("Enter a valid 10 digit mobile number, or leave it empty.")
+        return
+      }
+      viewModelScope.launch {
+        val id = runCatching { repository.addCustomer(KhataCustomerEntity(name = cleanName, phone = cleanPhone)) }.getOrNull()
+        if (id == null) {
+          say("Could not save. Please try again.")
+        } else {
+          saveEntry(id, cleanName, isCredit, paise, note, dueDays)
+          onDone(id)
+        }
+      }
+      return
+    }
+    val displayName = known.firstOrNull { it.customer.id == matchId }?.customer?.name ?: cleanName
+    viewModelScope.launch {
+      if (saveEntry(matchId, displayName, isCredit, paise, note, dueDays)) onDone(matchId)
+    }
+  }
+
+  private suspend fun saveEntry(
+    customerId: Long,
+    customerName: String,
+    isCredit: Boolean,
+    paise: Long,
+    note: String,
+    dueDays: Int,
+  ): Boolean {
     val now = System.currentTimeMillis()
     val entry =
       KhataEntryEntity(
@@ -147,16 +214,17 @@ class UdharViewModel(application: Application) : AndroidViewModel(application) {
         timestampMillis = now,
         dueMillis = if (isCredit) KhataRules.dueAfterDays(dueDays, now) else 0L,
       )
-    viewModelScope.launch {
-      val ok = runCatching { repository.addEntry(entry) }.isSuccess
-      say(
-        when {
-          !ok -> "Could not save. Please try again."
-          isCredit -> "Udhar of ${KhataRules.formatPaise(paise)} noted."
-          else -> "${KhataRules.formatPaise(paise)} received."
-        },
-      )
-    }
+    val ok = runCatching { repository.addEntry(entry) }.isSuccess
+    val amount = KhataRules.formatPaise(paise)
+    val who = if (customerName.isBlank()) "" else if (isCredit) " to $customerName" else " from $customerName"
+    say(
+      when {
+        !ok -> "Could not save. Please try again."
+        isCredit -> "Udhar of $amount given$who."
+        else -> "$amount received$who."
+      },
+    )
+    return ok
   }
 
   fun deleteEntry(id: Long) {

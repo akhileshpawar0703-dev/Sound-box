@@ -153,3 +153,44 @@ class KhataRulesTest {
     assertEquals(now + 7 * day, KhataRules.dueAfterDays(7, now))
   }
 }
+
+class KhataStatusTextTest {
+  private val day = 24L * 60L * 60L * 1000L
+  private val now = 100L * day
+  private val person = KhataCustomerEntity(id = 1, name = "Ramesh", createdAtMillis = 0L)
+
+  private fun credit(id: Long, paise: Long, daysAgo: Long, due: Long = 0L) =
+    KhataEntryEntity(id = id, customerId = 1, isCredit = true, amountPaise = paise, timestampMillis = now - daysAgo * day, dueMillis = due)
+
+  private fun status(vararg entries: KhataEntryEntity) =
+    KhataRules.statusText(KhataRules.balanceOf(person, entries.toList(), now), now)
+
+  @Test
+  fun `says all clear, advance and plain udhar age`() {
+    assertEquals("All clear", status())
+    assertEquals(
+      "Paid in advance",
+      status(credit(1, 1000, 5), KhataEntryEntity(id = 2, customerId = 1, isCredit = false, amountPaise = 5000, timestampMillis = now - day)),
+    )
+    assertEquals("Udhar today", status(credit(1, 1000, 0)))
+    assertEquals("Udhar since yesterday", status(credit(1, 1000, 1)))
+    assertEquals("Udhar for 12 days", status(credit(1, 1000, 12)))
+    assertEquals("Udhar for 45 days", status(credit(1, 1000, 45)))
+  }
+
+  @Test
+  fun `says when a promised date is near or missed`() {
+    assertEquals("Due in 6 days", status(credit(1, 1000, 1, due = now + 6 * day)))
+    assertEquals("Due soon", status(credit(1, 1000, 6, due = now + day / 2)))
+    assertEquals("Overdue by 3 days", status(credit(1, 1000, 20, due = now - 3 * day - 1000)))
+    assertEquals("Overdue by 1 day", status(credit(1, 1000, 20, due = now - 1000)))
+  }
+
+  @Test
+  fun `tells apart a promised date from the default thirty days`() {
+    val promised = KhataRules.balanceOf(person, listOf(credit(1, 1000, 2, due = now + 5 * day)), now)
+    val plain = KhataRules.balanceOf(person, listOf(credit(1, 1000, 2)), now)
+    assertTrue(promised.hasPromisedDate)
+    assertFalse(plain.hasPromisedDate)
+  }
+}

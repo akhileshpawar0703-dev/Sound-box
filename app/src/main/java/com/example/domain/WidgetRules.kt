@@ -44,8 +44,7 @@ object WidgetRules {
       if (udharCustomers <= 0 || udharOwedPaise <= 0L) {
         ""
       } else {
-        "Udhar baaki " + (if (hidden) MASK else KhataRules.formatPaise(udharOwedPaise)) +
-          " · $udharCustomers customer" + (if (udharCustomers == 1) "" else "s")
+        "Udhar " + (if (hidden) MASK else KhataRules.formatPaise(udharOwedPaise))
       }
     return WidgetModel(
       shopName = name,

@@ -206,6 +206,19 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
   val toastEvents: SharedFlow<String> = _toastEvents.asSharedFlow()
 
   private val unlockedFlow = MutableStateFlow(false)
+
+  private val routeRequestFlow = MutableStateFlow<String?>(null)
+
+  /** A screen a shortcut asked for; the app opens it as soon as it is unlocked. */
+  val routeRequests: StateFlow<String?> = routeRequestFlow
+
+  fun requestRoute(route: String) {
+    if (route == "qr_pay" || route == "udhar") routeRequestFlow.value = route
+  }
+
+  fun routeHandled() {
+    routeRequestFlow.value = null
+  }
   private var backgroundedAtMillis = 0L
 
   private val _paymentEvents =

@@ -83,3 +83,13 @@
 - **Settings > Payment not heard?** shows whether notification access is on and the listener is connected, has Reconnect and Find missed buttons, and lists the latest alerts from payment apps with the reason each one was counted or skipped. The list stays in memory only. OTP-style messages and ordinary chats are never listed.
 - Alerts that hold their text in an inbox list or ticker line are now read too.
 - Tests: `DetectionAndCatchUpTest` checks that a ₹1 payment is counted in seven common alert styles, plus the skip reasons and the late-scan rules (78 in the offline suite).
+
+## Nicer widget and a simpler khata
+- **Widget restyle.** The PayChime widget now has a blue gradient card (dark blue in night mode), a large today's total, and five round icon buttons: **Replay**, **Say total**, **Mute / Unmute**, **QR** and **Udhar**. A small yellow "Muted" chip shows when sound is off. QR and Udhar open PayChime straight on that screen (after the app lock, if it is on). The widget is a little taller (4x2, at least 120dp) so the buttons are easy to tap. Amounts are still hidden when "Hide amounts" or "App lock" is on.
+- **Udhar screen, two big buttons.** **Udhar diya** and **Paisa mila** sit at the top. Pick a customer with one tap or type a new name, enter the amount, save. A new name adds the customer on the spot, so there is no separate "Add customer" step. The mobile number is only asked for a new customer and can be left empty.
+- **Fewer controls until you need them.** Search appears only with more than 6 customers, and the Overdue filter only when someone is overdue.
+- **Plain status on every customer.** "Overdue by 3 days", "Due in 5 days", "Udhar for 12 days", "Udhar today", "All clear" or "Paid in advance". A promised date is used when one was set.
+- **One-tap reminders.** A bell on each customer who owes opens a small box with English / Hindi, a preview, and big WhatsApp, SMS, Call and other-app buttons. The customer page has one "Send reminder" button instead of a long card.
+- **Customer page.** A clear sentence on top ("Ramesh owes you ₹500"), the status below, and "Udhar diya" / "Paisa mila" stay at the bottom of the screen while you scroll the history.
+- Confirmation messages name the customer ("Udhar of ₹500 given to Ramesh.").
+- Tests: `KhataStatusTextTest` (3 more; 81 in the offline suite).

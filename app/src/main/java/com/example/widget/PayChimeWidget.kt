@@ -79,23 +79,29 @@ object PayChimeWidget {
     views.setTextViewText(R.id.widget_udhar, model.udharText)
     views.setViewVisibility(R.id.widget_udhar, if (model.udharText.isEmpty()) View.GONE else View.VISIBLE)
     views.setViewVisibility(R.id.widget_status, if (model.muted) View.VISIBLE else View.GONE)
-    views.setTextViewText(
-      R.id.widget_mute,
-      context.getString(if (model.muted) R.string.widget_unmute else R.string.widget_mute),
+    val muteLabel = context.getString(if (model.muted) R.string.widget_unmute else R.string.widget_mute)
+    views.setTextViewText(R.id.widget_mute_label, muteLabel)
+    views.setContentDescription(R.id.widget_mute_icon, muteLabel)
+    views.setImageViewResource(
+      R.id.widget_mute_icon,
+      if (model.muted) R.drawable.ic_widget_sound_off else R.drawable.ic_widget_sound_on,
     )
 
-    val open =
-      PendingIntent.getActivity(
-        context,
-        0,
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-      )
-    views.setOnClickPendingIntent(R.id.widget_root, open)
+    views.setOnClickPendingIntent(R.id.widget_root, openApp(context, 0, null))
+    views.setOnClickPendingIntent(R.id.widget_qr, openApp(context, 10, MainActivity.ROUTE_QR))
+    views.setOnClickPendingIntent(R.id.widget_udhar_button, openApp(context, 11, MainActivity.ROUTE_UDHAR))
     views.setOnClickPendingIntent(R.id.widget_replay, actionIntent(context, 1, PayChimeWidgetProvider.ACTION_REPLAY))
     views.setOnClickPendingIntent(R.id.widget_say_total, actionIntent(context, 2, PayChimeWidgetProvider.ACTION_SAY_TOTAL))
     views.setOnClickPendingIntent(R.id.widget_mute, actionIntent(context, 3, PayChimeWidgetProvider.ACTION_TOGGLE_MUTE))
     return views
+  }
+
+  /** Opens PayChime, optionally straight on one screen (the QR code, the udhar khata). */
+  private fun openApp(context: Context, requestCode: Int, route: String?): PendingIntent {
+    val intent =
+      Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    if (route != null) intent.putExtra(MainActivity.EXTRA_ROUTE, route)
+    return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
   }
 
   private fun actionIntent(context: Context, requestCode: Int, action: String): PendingIntent =

@@ -267,9 +267,11 @@
     <string name="widget_say_total">Say total</string>
     <string name="widget_mute">Mute</string>
     <string name="widget_unmute">Unmute</string>
+    <string name="widget_qr">QR</string>
+    <string name="widget_udhar_short">Udhar</string>
     <string name="widget_muted">Muted</string>
     <string name="widget_preview_shop">Sharma General Store</string>
     <string name="widget_preview_total">\u20b912,450</string>
     <string name="widget_preview_count">18 payments today</string>
-    <string name="widget_preview_udhar">Udhar baaki \u20b94,200 \u00b7 3 customers</string>
+    <string name="widget_preview_udhar">Udhar \u20b94,200</string>
 </resources>

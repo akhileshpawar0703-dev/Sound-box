@@ -20,6 +20,8 @@ data class CustomerBalance(
   /** The earliest date by which an unpaid udhar was due; 0 when nothing is owed. */
   val dueMillis: Long,
   val isOverdue: Boolean,
+  /** True when [dueMillis] is a date the customer promised, not the default 30 days. */
+  val hasPromisedDate: Boolean = false,
 )
 
 data class KhataSummary(
@@ -109,8 +111,11 @@ object KhataRules {
     }
 
     val owed = open.sumOf { it.remaining }
-    val effectiveDues = open.map { if (it.dueMillis > 0L) it.dueMillis else it.givenMillis + DEFAULT_CREDIT_DAYS * DAY_MILLIS }
-    val earliestDue = effectiveDues.minOrNull() ?: 0L
+    val earliest =
+      open
+        .map { if (it.dueMillis > 0L) it.dueMillis to true else (it.givenMillis + DEFAULT_CREDIT_DAYS * DAY_MILLIS) to false }
+        .minByOrNull { it.first }
+    val earliestDue = earliest?.first ?: 0L
     return CustomerBalance(
       customer = customer,
       balancePaise = owed - advance,
@@ -118,8 +123,32 @@ object KhataRules {
       oldestUnpaidMillis = open.firstOrNull()?.givenMillis ?: 0L,
       dueMillis = earliestDue,
       isOverdue = owed > 0L && earliestDue in 1 until nowMillis,
+      hasPromisedDate = earliest?.second ?: false,
     )
   }
+
+  private fun dayWord(days: Int): String = if (days == 1) "1 day" else "$days days"
+
+  /** One plain line that says where this customer stands, for lists and the ledger header. */
+  fun statusText(balance: CustomerBalance, nowMillis: Long): String =
+    when {
+      balance.balancePaise < 0L -> "Paid in advance"
+      balance.balancePaise == 0L -> "All clear"
+      balance.isOverdue && balance.hasPromisedDate ->
+        "Overdue by " + dayWord(maxOf(1, daysBetween(balance.dueMillis, nowMillis)))
+      balance.hasPromisedDate -> {
+        val daysLeft = ((balance.dueMillis - nowMillis + DAY_MILLIS - 1) / DAY_MILLIS).toInt()
+        if (daysLeft <= 1) "Due soon" else "Due in $daysLeft days"
+      }
+      else -> {
+        val days = daysBetween(balance.oldestUnpaidMillis, nowMillis)
+        when (days) {
+          0 -> "Udhar today"
+          1 -> "Udhar since yesterday"
+          else -> "Udhar for $days days"
+        }
+      }
+    }
 
   /** Everybody's balance, the biggest dues first and settled customers last. */
   fun balances(

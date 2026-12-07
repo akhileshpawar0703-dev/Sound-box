@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -21,7 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.South
+import androidx.compose.material.icons.rounded.North
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
@@ -30,6 +33,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -49,52 +53,66 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.CustomerBalance
 import com.example.domain.KhataRules
 import com.example.ui.UdharUiState
-import com.example.ui.components.CustomerDialog
+import com.example.ui.components.QuickEntryDialog
+import com.example.ui.components.ReminderDialog
 import com.example.ui.components.KhataAvatar
 import com.example.ui.components.MoneyText
 import java.util.Locale
 
 private enum class UdharFilter(val label: String) {
   ALL("All"),
-  OWING("Owing"),
   OVERDUE("Overdue"),
-  SETTLED("Settled"),
 }
 
-/** The udhar khata: every customer, what they owe, and a way to add more. */
+/**
+ * The udhar khata. Two big buttons do almost everything: "Udhar diya" when a customer takes goods
+ * on credit, "Paisa mila" when they pay back. Everything else is a tap away on the customer.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UdharScreen(
   state: UdharUiState,
-  onAddCustomer: (name: String, phone: String, onAdded: (Long) -> Unit) -> Unit,
+  onQuickEntry:
+    (
+      existingId: Long?,
+      name: String,
+      phone: String,
+      isCredit: Boolean,
+      amountText: String,
+      note: String,
+      dueDays: Int,
+      onDone: (Long) -> Unit,
+    ) -> Unit,
   onOpenCustomer: (Long) -> Unit,
+  onNotify: (String) -> Unit,
   onExport: () -> Unit,
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  var showAddDialog by rememberSaveable { mutableStateOf(false) }
+  // 0 = closed, 1 = "Udhar diya", 2 = "Paisa mila"
+  var entryMode by rememberSaveable { mutableStateOf(0) }
+  var reminderId by rememberSaveable { mutableStateOf<Long?>(null) }
   var query by rememberSaveable { mutableStateOf("") }
   var filter by rememberSaveable { mutableStateOf(UdharFilter.ALL) }
 
+  val hasOverdue = state.summary.overdueCount > 0
+  val showSearch = state.balances.size > 6
+  // A leftover "Overdue" filter must not hide everyone once nothing is overdue any more.
+  val activeFilter = if (hasOverdue) filter else UdharFilter.ALL
   val visible =
-    remember(state.balances, query, filter) {
-      val needle = query.trim().lowercase(Locale.ROOT)
+    remember(state.balances, query, activeFilter, showSearch) {
+      val needle = if (showSearch) query.trim().lowercase(Locale.ROOT) else ""
       state.balances.filter { balance ->
         val matchesText =
           needle.isEmpty() ||
             balance.customer.name.lowercase(Locale.ROOT).contains(needle) ||
             balance.customer.phone.contains(needle)
-        val matchesFilter =
-          when (filter) {
-            UdharFilter.ALL -> true
-            UdharFilter.OWING -> balance.balancePaise > 0L
-            UdharFilter.OVERDUE -> balance.isOverdue
-            UdharFilter.SETTLED -> balance.balancePaise <= 0L
-          }
+        val matchesFilter = activeFilter == UdharFilter.ALL || balance.isOverdue
         matchesText && matchesFilter
       }
     }
   val now = remember(state.balances) { System.currentTimeMillis() }
+  val reminderBalance = state.balances.firstOrNull { it.customer.id == reminderId }
 
   Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     LazyColumn(
@@ -174,18 +192,28 @@ fun UdharScreen(
         }
       }
 
-      item(key = "udhar_add") {
-        Button(
-          onClick = { showAddDialog = true },
-          modifier = Modifier.fillMaxWidth().testTag("udhar_add_customer_button"),
-          shape = RoundedCornerShape(16.dp),
-        ) {
-          Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-          Text("Add customer", modifier = Modifier.padding(start = 8.dp))
+      item(key = "udhar_actions") {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+          Button(
+            onClick = { entryMode = 1 },
+            modifier = Modifier.weight(1f).height(56.dp).testTag("udhar_give_button"),
+            shape = RoundedCornerShape(16.dp),
+          ) {
+            Icon(Icons.Rounded.North, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text("Udhar diya", modifier = Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+          }
+          FilledTonalButton(
+            onClick = { entryMode = 2 },
+            modifier = Modifier.weight(1f).height(56.dp).testTag("udhar_receive_button"),
+            shape = RoundedCornerShape(16.dp),
+          ) {
+            Icon(Icons.Rounded.South, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text("Paisa mila", modifier = Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+          }
         }
       }
 
-      if (state.balances.size > 4) {
+      if (showSearch) {
         item(key = "udhar_search") {
           OutlinedTextField(
             value = query,
@@ -199,7 +227,7 @@ fun UdharScreen(
         }
       }
 
-      if (state.balances.isNotEmpty()) {
+      if (hasOverdue) {
         item(key = "udhar_filters") {
           FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -207,7 +235,7 @@ fun UdharScreen(
           ) {
             UdharFilter.entries.forEach { option ->
               FilterChip(
-                selected = filter == option,
+                selected = activeFilter == option,
                 onClick = { filter = option },
                 label = { Text(option.label) },
                 modifier = Modifier.testTag("udhar_filter_${option.name.lowercase(Locale.ROOT)}"),
@@ -236,7 +264,7 @@ fun UdharScreen(
               color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-              text = "Add a customer, note what they took on udhar, and remind them politely when it is time.",
+              text = "Tap \"Udhar diya\" when a customer takes something on credit. PayChime remembers who owes what and helps you remind them politely.",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -254,46 +282,51 @@ fun UdharScreen(
       }
 
       items(visible, key = { it.customer.id }) { balance ->
-        CustomerRow(balance = balance, nowMillis = now, onClick = { onOpenCustomer(balance.customer.id) })
+        CustomerRow(
+          balance = balance,
+          nowMillis = now,
+          onClick = { onOpenCustomer(balance.customer.id) },
+          onRemind = { reminderId = balance.customer.id },
+        )
       }
 
       item(key = "udhar_bottom_space") { Spacer(modifier = Modifier.size(8.dp)) }
     }
   }
 
-  if (showAddDialog) {
-    CustomerDialog(
-      title = "Add customer",
-      confirmLabel = "Add",
-      initialName = "",
-      initialPhone = "",
-      onDismiss = { showAddDialog = false },
-      onConfirm = { name, phone ->
-        onAddCustomer(name, phone) { id ->
-          showAddDialog = false
-          onOpenCustomer(id)
+  if (entryMode != 0) {
+    val isCredit = entryMode == 1
+    QuickEntryDialog(
+      isCredit = isCredit,
+      balances = state.balances,
+      onDismiss = { entryMode = 0 },
+      onConfirm = { existingId, name, phone, amountText, note, dueDays ->
+        onQuickEntry(existingId, name, phone, isCredit, amountText, note, dueDays) { id ->
+          entryMode = 0
+          // After "Udhar diya" the shopkeeper usually wants to see the khata; after a payment, stay on the list.
+          if (isCredit && existingId == null) onOpenCustomer(id)
         }
       },
+    )
+  }
+
+  if (reminderBalance != null) {
+    ReminderDialog(
+      balance = reminderBalance,
+      shopName = state.shopName,
+      upiId = state.upiId,
+      onDismiss = { reminderId = null },
+      onAddNumber = { onOpenCustomer(reminderBalance.customer.id) },
+      onNotify = onNotify,
     )
   }
 }
 
 @Composable
-private fun CustomerRow(balance: CustomerBalance, nowMillis: Long, onClick: () -> Unit) {
+private fun CustomerRow(balance: CustomerBalance, nowMillis: Long, onClick: () -> Unit, onRemind: () -> Unit) {
   val customer = balance.customer
   val owes = balance.balancePaise > 0L
   val advance = balance.balancePaise < 0L
-  val subtitle =
-    when {
-      balance.isOverdue && balance.dueMillis > 0L ->
-        "Overdue by ${KhataRules.daysBetween(balance.dueMillis, nowMillis)} days"
-      owes && balance.oldestUnpaidMillis > 0L -> {
-        val days = KhataRules.daysBetween(balance.oldestUnpaidMillis, nowMillis)
-        if (days == 0) "Udhar today" else "Udhar for $days days"
-      }
-      advance -> "Paid in advance"
-      else -> "Settled"
-    }
 
   OutlinedCard(
     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick).testTag("udhar_row_${customer.id}"),
@@ -301,7 +334,7 @@ private fun CustomerRow(balance: CustomerBalance, nowMillis: Long, onClick: () -
     colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      modifier = Modifier.fillMaxWidth().padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = if (owes) 4.dp else 14.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -315,7 +348,7 @@ private fun CustomerRow(balance: CustomerBalance, nowMillis: Long, onClick: () -
           overflow = TextOverflow.Ellipsis,
         )
         Text(
-          text = subtitle,
+          text = KhataRules.statusText(balance, nowMillis),
           style = MaterialTheme.typography.bodyMedium,
           color = if (balance.isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = 1,
@@ -334,6 +367,15 @@ private fun CustomerRow(balance: CustomerBalance, nowMillis: Long, onClick: () -
             },
           fontWeight = FontWeight.SemiBold,
         )
+      }
+      if (owes) {
+        IconButton(onClick = onRemind, modifier = Modifier.testTag("udhar_remind_${customer.id}")) {
+          Icon(
+            imageVector = Icons.Rounded.NotificationsActive,
+            contentDescription = "Remind ${customer.name}",
+            tint = if (balance.isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+          )
+        }
       }
     }
   }

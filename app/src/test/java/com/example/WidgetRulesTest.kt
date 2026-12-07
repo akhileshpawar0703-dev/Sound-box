@@ -25,7 +25,7 @@ class WidgetRulesTest {
     assertEquals("Sharma Store", model.shopName)
     assertEquals("₹12,450", model.totalText)
     assertEquals("18 payments today", model.countText)
-    assertEquals("Udhar baaki ₹4,200 · 3 customers", model.udharText)
+    assertEquals("Udhar ₹4,200", model.udharText)
     assertFalse(model.hidden)
     assertFalse(model.muted)
   }
@@ -47,7 +47,7 @@ class WidgetRulesTest {
   fun `udhar line is empty when nobody owes anything`() {
     assertEquals("", build(owed = 0L, customers = 0).udharText)
     assertEquals("", build(owed = 5000L, customers = 0).udharText)
-    assertEquals("Udhar baaki ₹50 · 1 customer", build(owed = 5000L, customers = 1).udharText)
+    assertEquals("Udhar ₹50", build(owed = 5000L, customers = 1).udharText)
   }
 
   @Test

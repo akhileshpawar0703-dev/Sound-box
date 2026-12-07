@@ -345,6 +345,16 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
     }
   }
 
+  val requestedRoute by viewModel.routeRequests.collectAsStateWithLifecycle()
+  LaunchedEffect(requestedRoute) {
+    when (requestedRoute) {
+      PayChimeRoutes.QR_PAY -> navigateToTab(PayChimeRoutes.QR_PAY)
+      PayChimeRoutes.UDHAR -> navController.navigate(PayChimeRoutes.UDHAR) { launchSingleTop = true }
+      else -> return@LaunchedEffect
+    }
+    viewModel.routeHandled()
+  }
+
   val showMainNavBar =
     currentDestination?.route !in sideRoutes
 
@@ -460,8 +470,11 @@ private fun PayChimeMain(viewModel: PayChimeViewModel, uiState: PayChimeUiState)
             composable(PayChimeRoutes.UDHAR) {
               UdharScreen(
                 state = udharState,
-                onAddCustomer = udharViewModel::addCustomer,
+                onQuickEntry = { existingId, name, phone, isCredit, amountText, note, dueDays, onDone ->
+                  udharViewModel.quickEntry(existingId, name, phone, isCredit, amountText, note, dueDays, onDone)
+                },
                 onOpenCustomer = { id -> navController.navigate(PayChimeRoutes.udharCustomer(id)) },
+                onNotify = udharViewModel::notify,
                 onExport = udharViewModel::exportCsv,
                 onBack = { navController.popBackStack() },
               )
