@@ -50,3 +50,14 @@
   - "Hide amounts" shows ₹ •••• on Home and payment lists; the eye on the Home card shows them for 5 seconds. Voice alerts are not changed.
   - "Erase all data" deletes payments, profile, photo and settings from the phone after a confirmation.
   - App lock moved to the profile page.
+
+## Code audit fixes
+- **Silent soundbox after a reboot.** If the phone's voice engine failed to start once (common just after boot), PayChime never tried again and stayed silent until the app was restarted. It now retries, and restarts a voice engine that stops working.
+- **Mute did not stop a repeated announcement.** With "say it twice" on, pressing mute (or the Quick Settings tile) cut the first sentence but the second still played. Stopping now cancels the whole announcement.
+- **Voice cut off by an old sentence ending.** A "stopped" signal from a previous sentence could end the next one early. Each sentence now only reacts to its own signal.
+- **Google Pay for Business was not recognised.** Payments received in the Google Pay for Business app (the one most shops use) were only caught if the text happened to say "UPI". It is now treated as Google Pay.
+- **Settlements and daily summaries announced as payments.** Business apps send "settled to your bank", "payout" and "today's collection" alerts. These could be spoken as a customer payment and added to the total. They are now ignored.
+- **QR code carried a one-time reference.** The printed or shared QR included a transaction reference that stayed the same on every scan, which UPI apps and banks can treat as a duplicate. The QR now has none (the "pay with UPI app" button still sends one).
+- **A save error could silence an alert.** If saving a payment failed (for example, storage full), the spoken alert was skipped too. The alert now plays regardless.
+- **Old CSV exports kept customer names** in the app's temporary storage. They are removed before each new export.
+- The payment chime no longer blocks a background thread while it plays, and an app-check helper no longer uses an Android 13-only class on older phones.

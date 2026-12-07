@@ -79,6 +79,23 @@ object UpiNotificationParser {
       "loan",
       "otp",
       "verification code",
+      // Business apps also announce money moving to the bank and daily summaries. Those are not
+      // new customer payments and must not be spoken or added to today's total.
+      "settlement",
+      "settled to",
+      "settled in",
+      "has been settled",
+      "will be settled",
+      "payout",
+      "total collection",
+      "today's collection",
+      "todays collection",
+      "daily summary",
+      "weekly summary",
+      "monthly summary",
+      "total received",
+      "total payments",
+      "statement",
     )
 
   private val positiveKeywords =

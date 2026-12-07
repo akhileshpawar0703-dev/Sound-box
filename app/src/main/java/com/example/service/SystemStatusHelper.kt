@@ -193,7 +193,9 @@ object SystemStatusHelper {
     merchantName: String,
     amount: Double? = null,
     note: String = "Payment to $merchantName",
-    txnRef: String = "PC${System.currentTimeMillis()}",
+    // A printed or shared QR code is scanned many times, so it must not carry one fixed
+    // transaction reference: UPI apps and banks can treat a repeated one as a duplicate.
+    txnRef: String? = "PC${System.currentTimeMillis()}",
   ): Uri {
     val builder =
       Uri.Builder()
@@ -202,8 +204,8 @@ object SystemStatusHelper {
         .appendQueryParameter("pa", upiId.trim())
         .appendQueryParameter("pn", merchantName.trim())
         .appendQueryParameter("tn", note.trim())
-        .appendQueryParameter("tr", txnRef)
         .appendQueryParameter("cu", "INR")
+    if (!txnRef.isNullOrBlank()) builder.appendQueryParameter("tr", txnRef)
     if (amount != null && amount > 0.0) {
       builder.appendQueryParameter("am", String.format(Locale.US, "%.2f", amount))
     }

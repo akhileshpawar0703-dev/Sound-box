@@ -740,6 +740,8 @@ class PayChimeViewModel(application: Application) : AndroidViewModel(application
             withContext(Dispatchers.IO) {
               val context = getApplication<Application>()
               val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+              // Earlier exports hold customer names and UPI IDs; do not leave them lying around.
+              dir.listFiles()?.forEach { it.delete() }
               val stamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(now)
               val file = File(dir, "paychime-${period.fileLabel}-$stamp.csv")
               file.writeText(CsvExporter.build(rows), Charsets.UTF_8)

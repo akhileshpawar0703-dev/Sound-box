@@ -122,7 +122,17 @@ fun QrPayScreen(
         amount = parsedCollectAmount,
       )
     }
-  val qrMatrix = remember(upiUri) { QrCodeGenerator.encode(upiUri.toString()) }
+  // The QR code (and the shared picture) carries no transaction reference; see buildUpiPaymentUri.
+  val qrUri =
+    remember(uiState.settings.merchantUpiId, uiState.settings.storeName, parsedCollectAmount) {
+      SystemStatusHelper.buildUpiPaymentUri(
+        upiId = uiState.settings.merchantUpiId,
+        merchantName = uiState.settings.storeName,
+        amount = parsedCollectAmount,
+        txnRef = null,
+      )
+    }
+  val qrMatrix = remember(qrUri) { QrCodeGenerator.encode(qrUri.toString()) }
 
   // The default sample UPI ID belongs to nobody we know: a QR made from it could send a
   // customer's money to a stranger. Nothing is generated until the merchant enters their own ID.
@@ -334,7 +344,7 @@ fun QrPayScreen(
                       context = context,
                       storeName = uiState.settings.storeName,
                       upiId = uiState.settings.merchantUpiId,
-                      upiContent = upiUri.toString(),
+                      upiContent = qrUri.toString(),
                       amountFormatted = amountText,
                     )
                   if (shareUri != null) {

@@ -27,7 +27,8 @@ object SupportedUpiApps {
         id = "gpay",
         displayName = "Google Pay",
         shortCode = "GP",
-        packages = listOf("com.google.android.apps.nbu.paisa.user"),
+        // The second one is "Google Pay for Business", the app most shopkeepers receive money in.
+        packages = listOf("com.google.android.apps.nbu.paisa.user", "com.google.android.apps.nbu.paisa.merchant"),
         brandColorHex = 0xFF1A73E8,
       ),
       UpiAppInfo(
@@ -135,18 +136,14 @@ object SupportedUpiApps {
 
   fun isInstalled(context: Context, app: UpiAppInfo): Boolean {
     val pm = context.packageManager
+    // PackageInfoFlags only exists on Android 13 and newer, but the app supports Android 7.
     return app.packages.any { pkg ->
       try {
-        pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0))
+        @Suppress("DEPRECATION")
+        pm.getPackageInfo(pkg, 0)
         true
       } catch (_: Throwable) {
-        try {
-          @Suppress("DEPRECATION")
-          pm.getPackageInfo(pkg, 0)
-          true
-        } catch (_: Throwable) {
-          false
-        }
+        false
       }
     }
   }

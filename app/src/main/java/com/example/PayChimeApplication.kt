@@ -62,19 +62,23 @@ class PayChimeApplication : Application() {
       val settings = runCatching { settingsRepository.settings.first() }.getOrElse { latestSettings.value }
       if (!settings.autoListenEnabled) return@launch
 
-      paymentRepository.recordPayment(
-        PaymentEntity(
-          amount = parsed.amount,
-          payerName = parsed.payerName,
-          // Only a UPI ID that was really in the alert is stored; this used to be a made-up
-          // handle such as "rahul47@gpay" shown on receipts as if it were real.
-          upiHandle = parsed.payerVpa,
-          appId = parsed.appId,
-          appName = parsed.appName,
-          isSimulated = false,
-          timestampMillis = System.currentTimeMillis(),
-        ),
-      )
+      // Saving can fail (for example when the phone's storage is full). The customer is still
+      // standing at the counter, so the spoken alert must not depend on it.
+      runCatching {
+        paymentRepository.recordPayment(
+          PaymentEntity(
+            amount = parsed.amount,
+            payerName = parsed.payerName,
+            // Only a UPI ID that was really in the alert is stored; this used to be a made-up
+            // handle such as "rahul47@gpay" shown on receipts as if it were real.
+            upiHandle = parsed.payerVpa,
+            appId = parsed.appId,
+            appName = parsed.appName,
+            isSimulated = false,
+            timestampMillis = System.currentTimeMillis(),
+          ),
+        )
+      }
 
       if (!settings.isMuted) {
         // "on Bank SMS" or "on UPI App" would sound odd, so only real app names are spoken.
